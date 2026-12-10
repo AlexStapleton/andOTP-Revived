@@ -24,6 +24,8 @@ package org.shadowice.flocke.andotp.Utilities;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.os.PersistableBundle;
+import android.content.ClipDescription;
 import android.content.Context;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
@@ -122,6 +124,15 @@ public class Tools {
     public static void copyToClipboard(Context context, String text) {
         ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
         ClipData clip = ClipData.newPlainText(context.getString(R.string.label_clipboard_content), text);
+
+        // Android 13+ shows a preview of copied text; mark OTP codes as sensitive so they are hidden
+        PersistableBundle extras = new PersistableBundle();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+        else
+            extras.putBoolean("android.content.extra.IS_SENSITIVE", true);
+        clip.getDescription().setExtras(extras);
+
         clipboard.setPrimaryClip(clip);
 
         Toast.makeText(context, R.string.toast_copied_to_clipboard, Toast.LENGTH_LONG).show();

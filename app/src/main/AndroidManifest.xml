@@ -3,10 +3,10 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:ignore="GoogleAppIndexingWarning"
-    android:installLocation="auto"
-    package="org.shadowice.flocke.andotp">
+    android:installLocation="auto">
 
-    <uses-sdk tools:overrideLibrary="com.google.zxing.client.android" /> <!-- Needed to support SDK below 24, see build.gradle -->
+    <!-- Android 13+: needed to show the notifications of the automated backup broadcast receivers -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"
@@ -22,7 +22,8 @@
             android:name=".Activities.MainActivity"
             android:label="@string/app_name"
             android:theme="@style/AppTheme.NoActionBar"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard">
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -55,11 +56,14 @@
             android:name=".Activities.BackupActivity"
             android:parentActivityName=".Activities.MainActivity"
             android:theme="@style/AppTheme.NoActionBar" />
+        <!-- No orientation lock: Android 16/17 ignore it on large screens (sw >= 600dp) anyway.
+             The intro handles size changes itself so its slides are not torn down mid-setup. -->
         <activity
             android:name=".Activities.IntroScreenActivity"
-            android:screenOrientation="portrait"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
             android:parentActivityName=".Activities.MainActivity"
-            android:theme="@style/Theme.Intro.Solid" />
+            android:theme="@style/AppTheme.Intro" />
         <activity
             android:name=".Activities.SettingsActivity"
             android:parentActivityName=".Activities.MainActivity"
@@ -69,6 +73,7 @@
             android:name=".Activities.PanicResponderActivity"
             android:launchMode="singleInstance"
             android:noHistory="true"
+            android:exported="true"
             android:theme="@android:style/Theme.NoDisplay">
             <intent-filter>
                 <action android:name="info.guardianproject.panic.action.TRIGGER" />
@@ -76,21 +81,36 @@
             </intent-filter>
         </activity>
 
-        <receiver android:name=".Receivers.PlainTextBackupBroadcastReceiver">
+        <!-- Exported on purpose: automation apps (e.g. Tasker) trigger these. Both are disabled
+             unless the user turns them on in the settings. -->
+        <receiver
+            android:name=".Receivers.PlainTextBackupBroadcastReceiver"
+            android:exported="true">
             <intent-filter>
                 <action android:name="org.shadowice.flocke.andotp.broadcast.PLAIN_TEXT_BACKUP" />
             </intent-filter>
         </receiver>
 
-        <receiver android:name=".Receivers.EncryptedBackupBroadcastReceiver">
+        <receiver
+            android:name=".Receivers.EncryptedBackupBroadcastReceiver"
+            android:exported="true">
             <intent-filter>
                 <action android:name="org.shadowice.flocke.andotp.broadcast.ENCRYPTED_BACKUP" />
             </intent-filter>
         </receiver>
     </application>
 
-    <!-- Required on Android 11+ for andOTP to be able to select a PGP provider -->
+    <!-- Package visibility (Android 11+) -->
     <queries>
+        <!-- Select a PGP provider -->
         <package android:name="org.sufficientlysecure.keychain" />
+        <intent>
+            <action android:name="org.openintents.openpgp.IOpenPgpService2" />
+        </intent>
+        <!-- "Send keystrokes" (e.g. KDE Connect), checked with resolveActivity() before sending -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/x-keystrokes" />
+        </intent>
     </queries>
 </manifest>

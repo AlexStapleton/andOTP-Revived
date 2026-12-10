@@ -22,6 +22,7 @@
 
 package org.shadowice.flocke.andotp.Activities;
 
+import androidx.activity.OnBackPressedCallback;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
@@ -95,6 +96,14 @@ public class AuthenticateActivity extends BackgroundTaskActivity<AuthenticationT
 
         setTitle(R.string.auth_activity_title);
         setContentView(R.layout.activity_container);
+
+        // Predictive back (Android 16+ for apps targeting API 36+) no longer calls onBackPressed()
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finishWithResult(false, null);
+            }
+        });
         initToolbar();
         initPasswordViews();
 
@@ -219,11 +228,6 @@ public class AuthenticateActivity extends BackgroundTaskActivity<AuthenticationT
         finish();
     }
 
-    @Override
-    public void onBackPressed() {
-        finishWithResult(false, null);
-        super.onBackPressed();
-    }
 
     @Override
     protected void onStart() {

@@ -24,12 +24,20 @@ package org.shadowice.flocke.andotp.Activities;
 
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.content.res.TypedArray;
+import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
-import androidx.appcompat.app.AppCompatActivity;
+import android.view.View;
 
-import org.shadowice.flocke.andotp.R;
+import androidx.activity.EdgeToEdge;
+import androidx.activity.SystemBarStyle;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
 import org.shadowice.flocke.andotp.Utilities.Settings;
-import org.shadowice.flocke.andotp.Utilities.Tools;
 
 import java.util.Locale;
 
@@ -43,10 +51,44 @@ public abstract class ThemedActivity extends AppCompatActivity {
         setTheme(settings.getTheme());
         setLocale();
 
-        //Set navigation bar color
-        getWindow().setNavigationBarColor(Tools.getThemeColor(this,R.attr.navigationBarColor));
-
         super.onCreate(savedInstanceState);
+
+        // Apps targeting Android 15+ are always drawn edge-to-edge (and Android 16 removed the
+        // opt-out), so we enable it on all versions to get the same look everywhere. The status bar
+        // sits on top of the (always dark green) toolbar, so it always uses light icons; the
+        // navigation bar follows the light/dark app theme.
+        EdgeToEdge.enable(this,
+                SystemBarStyle.dark(Color.TRANSPARENT),
+                isLightNavigationBarTheme()
+                        ? SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                        : SystemBarStyle.dark(Color.TRANSPARENT));
+    }
+
+    @Override
+    protected void onPostCreate(Bundle savedInstanceState) {
+        super.onPostCreate(savedInstanceState);
+
+        // The layouts use a CoordinatorLayout with fitsSystemWindows, which keeps the content clear
+        // of the system bars and the keyboard, but not of display cutouts (e.g. in landscape).
+        View content = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
+            Insets cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(cutout.left, 0, cutout.right, 0);
+            return windowInsets.inset(cutout.left, 0, cutout.right, 0);
+        });
+    }
+
+    private boolean isLightNavigationBarTheme() {
+        // android:windowLightNavigationBar is only set (to true) by the light theme, see values-v27/styles.xml
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1)
+            return false;
+
+        TypedArray a = getTheme().obtainStyledAttributes(new int[] { android.R.attr.windowLightNavigationBar });
+        try {
+            return a.getBoolean(0, false);
+        } finally {
+            a.recycle();
+        }
     }
 
     @Override

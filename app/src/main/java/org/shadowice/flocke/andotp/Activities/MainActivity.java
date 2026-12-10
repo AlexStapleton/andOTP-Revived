@@ -23,6 +23,7 @@
 
 package org.shadowice.flocke.andotp.Activities;
 
+import androidx.activity.OnBackPressedCallback;
 import android.animation.ObjectAnimator;
 import android.app.AlertDialog;
 import android.app.KeyguardManager;
@@ -52,7 +53,6 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 
 import android.provider.Settings;
 import android.text.TextUtils;
-import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
@@ -242,6 +242,8 @@ public class MainActivity extends BaseActivity
             return false;
         });
 
+        getOnBackPressedDispatcher().addCallback(this, closeOverlaysCallback);
+
         speedDial.setOnChangeListener(new SpeedDialView.OnChangeListener() {
             @Override
             public boolean onMainActionSelected() {
@@ -250,6 +252,8 @@ public class MainActivity extends BaseActivity
 
             @Override
             public void onToggleChanged(boolean isOpen) {
+                updateBackCallback();
+
                 if (isOpen) {
                     speedDial.getMainFab().setContentDescription(getString(R.string.button_close_menu));
                 } else {
@@ -774,6 +778,8 @@ public class MainActivity extends BaseActivity
                 if (getSupportActionBar() != null)
                     getSupportActionBar().setTitle(R.string.label_tags);
 
+                updateBackCallback();
+
                 invalidateOptionsMenu();
             }
 
@@ -783,6 +789,8 @@ public class MainActivity extends BaseActivity
 
                 if (getSupportActionBar() != null)
                     getSupportActionBar().setTitle(R.string.app_name);
+
+                updateBackCallback();
 
                 invalidateOptionsMenu();
             }
@@ -955,23 +963,25 @@ public class MainActivity extends BaseActivity
         }
     }
 
-    @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (speedDial.isOpen()) {
+    // Predictive back (Android 16+ for apps targeting API 36+) no longer dispatches KEYCODE_BACK,
+    // so closing the speed dial / tags drawer with "back" is done through a callback. It is only
+    // enabled while one of them is open, so the system back animation keeps working otherwise.
+    private final OnBackPressedCallback closeOverlaysCallback = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            if (speedDial != null && speedDial.isOpen()) {
                 speedDial.close();
-                return true;
-            }
-
-            if (tagsDrawerLayout.isDrawerOpen(GravityCompat.START)) {
+            } else if (tagsDrawerLayout != null && tagsDrawerLayout.isDrawerOpen(GravityCompat.START)) {
                 tagsDrawerLayout.closeDrawer(GravityCompat.START);
-                return true;
             }
-
-            return super.onKeyDown(keyCode, event);
+            updateBackCallback();
         }
+    };
 
-        return super.onKeyDown(keyCode, event);
+    private void updateBackCallback() {
+        boolean overlayOpen = (speedDial != null && speedDial.isOpen())
+                || (tagsDrawerLayout != null && tagsDrawerLayout.isDrawerOpen(GravityCompat.START));
+        closeOverlaysCallback.setEnabled(overlayOpen);
     }
 
     @Override

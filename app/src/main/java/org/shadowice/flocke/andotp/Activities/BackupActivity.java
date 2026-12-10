@@ -22,7 +22,10 @@
 
 package org.shadowice.flocke.andotp.Activities;
 
+import androidx.activity.OnBackPressedCallback;
+import android.os.Build;
 import android.app.AlertDialog;
+import android.app.ActivityOptions;
 import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -107,6 +110,16 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
 
         setTitle(R.string.backup_activity_title);
         setContentView(R.layout.activity_container);
+
+        // Predictive back (Android 16+ for apps targeting API 36+) no longer calls onBackPressed()
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                // Leaving is blocked while a backup or restore is running
+                if (allowExit)
+                    finishWithResult();
+            }
+        });
 
         Toolbar toolbar = findViewById(R.id.container_toolbar);
         setSupportActionBar(toolbar);
@@ -251,13 +264,6 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
         return true;
     }
 
-    @Override
-    public void onBackPressed() {
-        if (allowExit) {
-            finishWithResult();
-            super.onBackPressed();
-        }
-    }
 
     @Override
     public void onDestroy() {
@@ -619,7 +625,7 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
             }
 
             try {
-                startIntentSenderForResult(pi.getIntentSender(), requestCode, null, 0, 0, 0);
+                startIntentSenderForResult(pi.getIntentSender(), requestCode, null, 0, 0, 0, pgpPendingIntentOptions());
             } catch (IntentSender.SendIntentException e) {
                 e.printStackTrace();
             }
@@ -629,6 +635,25 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
             if (error != null)
                 Toast.makeText(this, String.format(getString(R.string.backup_toast_openpgp_error), error.getMessage()), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /**
+     * The PendingIntent was created by the OpenPGP provider (e.g. OpenKeychain), which is in the
+     * background. Since Android 14 the activity start is blocked unless we explicitly lend it our
+     * (foreground) privileges, and Android 17 hardened this further for IntentSenders.
+     */
+    @SuppressWarnings("deprecation")
+    private Bundle pgpPendingIntentOptions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            return ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE)
+                    .toBundle();
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return ActivityOptions.makeBasic()
+                    .setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                    .toBundle();
+        }
+        return null;
     }
 
     @Override

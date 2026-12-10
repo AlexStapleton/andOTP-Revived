@@ -22,7 +22,13 @@
 
 package org.shadowice.flocke.andotp.Activities;
 
+import androidx.activity.OnBackPressedCallback;
+import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.backup.BackupManager;
+import android.content.pm.PackageManager;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -86,6 +92,15 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
         setTitle(R.string.settings_activity_title);
         setContentView(R.layout.activity_container);
 
+        // Predictive back (Android 16+ for apps targeting API 36+) no longer calls onBackPressed()
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (canGoBack)
+                    finishWithResult();
+            }
+        });
+
         Toolbar toolbar = findViewById(R.id.container_toolbar);
         setSupportActionBar(toolbar);
 
@@ -145,13 +160,6 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
         return true;
     }
 
-    @Override
-    public void onBackPressed() {
-        if (canGoBack) {
-            finishWithResult();
-            super.onBackPressed();
-        }
-    }
 
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
         BackupManager backupManager = new BackupManager(this);
@@ -188,9 +196,23 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
 
             int message = settings.getAndroidBackupServiceEnabled() ? R.string.settings_toast_android_sync_enabled : R.string.settings_toast_android_sync_disabled;
             Snackbar.make(fragment.getView(), message, BaseTransientBottomBar.LENGTH_SHORT).show();
+        } else if (key.equals(getString(R.string.settings_key_backup_broadcasts))) {
+            requestNotificationPermissionIfNeeded();
         }
 
         fragment.updateAutoBackup();
+    }
+
+    /**
+     * The backup broadcast receivers report their result as a notification. Since Android 13
+     * notifications need a runtime permission; without it the backups still run, but silently.
+     */
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !settings.getBackupBroadcasts().isEmpty()
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, new String[] { Manifest.permission.POST_NOTIFICATIONS }, Constants.PERMISSIONS_SETTINGS_POST_NOTIFICATIONS);
+        }
     }
 
     private void generateNewEncryptionKey() {
@@ -266,6 +288,9 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
         startActivityForResult(intent, Constants.INTENT_SETTINGS_BACKUP_LOCATION);
     }
 
+    // WrongConstant: takePersistableUriPermission() is called with the granted flags masked to
+    // READ|WRITE, the standard pattern, which lint cannot follow.
+    @SuppressLint("WrongConstant")
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);

@@ -164,14 +164,13 @@
             android:textAlignment="viewStart"
             android:text="@string/label_advanced"/>
 
-        <com.github.aakira.expandablelayout.ExpandableLinearLayout
+        <!-- Collapsed by default, toggled by dialog_expand_button (see ManualEntryDialog) -->
+        <LinearLayout
             android:id="@+id/dialog_expand_layout"
             android:orientation="vertical"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:ael_duration="200"
-            app:ael_interpolator="linear"
-            app:ael_expanded="false">
+            android:layout_height="wrap_content"
+            android:visibility="gone">
 
             <LinearLayout
                 android:id="@+id/manual_layout_period"
@@ -238,7 +237,7 @@
 
             </LinearLayout>
 
-        </com.github.aakira.expandablelayout.ExpandableLinearLayout>
+        </LinearLayout>
 
     </LinearLayout>
 

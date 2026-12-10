@@ -1,5 +1,15 @@
 # Changelog
 
+#### v0.9.1-revived
+
+ * Update for Android 17 (target API 37), minimum Android 8.0; new application ID `org.shadowice.flocke.andotp.revived`. See ANDROID17_MIGRATION.md
+ * Build: Android Gradle Plugin 9.5.3, Gradle 9.6.1, Java 17; jcenter removed, discontinued libraries replaced
+ * Improvement: Edge-to-edge layout, predictive back gesture support, notification permission (Android 13+)
+ * Improvement: Copied codes are marked as sensitive in the clipboard (Android 13+)
+ * Bugfix: OpenPGP provider dialogs blocked on Android 14+
+ * Bugfix: "Send keystrokes" did nothing on Android 11+
+ * Tests: Import of backups made with andOTP 0.9.0.1
+
 #### v0.9.0.1
 
  * Bugfix: Fix crash when using the tags drawer (Issue #856)

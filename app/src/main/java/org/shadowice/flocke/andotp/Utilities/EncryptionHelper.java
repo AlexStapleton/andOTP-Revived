@@ -51,6 +51,7 @@ import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -164,7 +165,9 @@ public class EncryptionHelper {
         SecretKeyFactory secretKeyFactory = SecretKeyFactory.getInstance(Constants.PBKDF2_ALGORITHM);
         KeySpec keySpec = new PBEKeySpec(password.toCharArray(), salt, iter, Constants.PBKDF2_LENGTH);
 
-        return secretKeyFactory.generateSecret(keySpec);
+        // Same key bytes as before, but explicitly typed as an AES key: Android's provider accepted the
+        // raw PBKDF2 key object for AES, stricter providers (e.g. the JDK's) do not.
+        return generateSymmetricKey(secretKeyFactory.generateSecret(keySpec).getEncoded());
     }
 
     public static SecretKey generateSymmetricKeyFromPassword(String password)
@@ -174,10 +177,20 @@ public class EncryptionHelper {
         return new SecretKeySpec(sha.digest(password.getBytes(StandardCharsets.UTF_8)), "AES");
     }
 
+    /**
+     * AES-GCM parameters for the given IV. Earlier versions passed the IvParameterSpec directly,
+     * for which Android's provider (Conscrypt) uses a 128 bit tag. That is made explicit here, so the
+     * format is unchanged, but it no longer depends on a provider default (the standard JDK provider,
+     * e.g. in unit tests, rejects an IvParameterSpec for GCM).
+     */
+    private static GCMParameterSpec gcmSpec(IvParameterSpec iv) {
+        return new GCMParameterSpec(Constants.ENCRYPTION_GCM_TAG_LENGTH, iv.getIV());
+    }
+
     public static byte[] encrypt(SecretKey secretKey, IvParameterSpec iv, byte[] plainText)
             throws NoSuchPaddingException, NoSuchAlgorithmException, InvalidAlgorithmParameterException, InvalidKeyException, BadPaddingException, IllegalBlockSizeException {
         Cipher cipher = Cipher.getInstance(Constants.ALGORITHM_SYMMETRIC);
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey, iv);
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey, gcmSpec(iv));
 
         return cipher.doFinal(plainText);
     }
@@ -207,7 +220,7 @@ public class EncryptionHelper {
     public static byte[] decrypt(SecretKey secretKey, IvParameterSpec iv, byte[] cipherText)
             throws NoSuchPaddingException, InvalidKeyException, NoSuchAlgorithmException, IllegalBlockSizeException, BadPaddingException, InvalidAlgorithmParameterException {
         Cipher cipher = Cipher.getInstance(Constants.ALGORITHM_SYMMETRIC);
-        cipher.init(Cipher.DECRYPT_MODE, secretKey, iv);
+        cipher.init(Cipher.DECRYPT_MODE, secretKey, gcmSpec(iv));
 
         return cipher.doFinal(cipherText);
     }

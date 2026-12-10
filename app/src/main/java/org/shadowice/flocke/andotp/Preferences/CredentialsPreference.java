@@ -239,15 +239,12 @@ public class CredentialsPreference extends DialogPreference
 
     @Override
     public void onClick(View view) {
-        switch (view.getId()) {
-            case (R.id.btnCancel):
-                getDialog().dismiss();
-                break;
-            case (R.id.btnSave):
-                saveValues();
-                break;
-            default:
-                break;
+        // Resource IDs are no longer compile-time constants (AGP 8+), so no switch statement here
+        int id = view.getId();
+        if (id == R.id.btnCancel) {
+            getDialog().dismiss();
+        } else if (id == R.id.btnSave) {
+            saveValues();
         }
     }
 

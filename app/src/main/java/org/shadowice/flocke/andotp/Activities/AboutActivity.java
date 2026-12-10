@@ -70,12 +70,6 @@ public class AboutActivity extends BaseActivity {
         return true;
     }
 
-    @Override
-    public void onBackPressed() {
-        finish();
-        super.onBackPressed();
-    }
-
     private class AboutPageAdapter extends FragmentPagerAdapter {
         AboutPageAdapter(FragmentManager fm) {
             super(fm, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT);

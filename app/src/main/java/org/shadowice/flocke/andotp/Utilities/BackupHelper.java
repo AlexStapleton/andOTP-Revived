@@ -9,6 +9,8 @@ import org.shadowice.flocke.andotp.R;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.util.Arrays;
 
 import javax.crypto.SecretKey;
 
@@ -99,24 +101,65 @@ public class BackupHelper {
         return Constants.BackupType.UNAVAILABLE;
     }
 
+    /**
+     * Decrypt the content of an encrypted backup file (.json.aes).
+     *
+     * Current format (written by {@link #backupToFile}):
+     *   [iterations: 4 byte big-endian int][salt: 12 bytes][IV: 12 bytes][AES-GCM ciphertext + 128 bit tag]
+     *   with the AES-256 key derived by PBKDF2WithHmacSHA1(password, salt, iterations).
+     * Old format (andOTP before 0.6.3): [IV: 12 bytes][AES-GCM ciphertext + tag] with key SHA-256(password).
+     *
+     * This format must stay readable: it is how users move their accounts to a new device.
+     * See BackupCompatibilityTest.
+     */
+    public static String decryptBackup(byte[] data, String password, boolean oldFormat)
+            throws GeneralSecurityException {
+        byte[] decrypted;
+
+        if (oldFormat) {
+            SecretKey key = EncryptionHelper.generateSymmetricKeyFromPassword(password);
+            decrypted = EncryptionHelper.decrypt(key, data);
+        } else {
+            byte[] iterBytes = Arrays.copyOfRange(data, 0, Constants.INT_LENGTH);
+            byte[] salt = Arrays.copyOfRange(data, Constants.INT_LENGTH, Constants.INT_LENGTH + Constants.ENCRYPTION_IV_LENGTH);
+            byte[] encrypted = Arrays.copyOfRange(data, Constants.INT_LENGTH + Constants.ENCRYPTION_IV_LENGTH, data.length);
+
+            int iter = ByteBuffer.wrap(iterBytes).getInt();
+
+            SecretKey key = EncryptionHelper.generateSymmetricKeyPBKDF2(password, iter, salt);
+            decrypted = EncryptionHelper.decrypt(key, encrypted);
+        }
+
+        return new String(decrypted, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Create the content of an encrypted backup file, see {@link #decryptBackup} for the format.
+     */
+    public static byte[] encryptBackup(String password, String plain)
+            throws GeneralSecurityException {
+        int iter = EncryptionHelper.generateRandomIterations();
+        byte[] salt = EncryptionHelper.generateRandom(Constants.ENCRYPTION_IV_LENGTH);
+
+        SecretKey key = EncryptionHelper.generateSymmetricKeyPBKDF2(password, iter, salt);
+        byte[] encrypted = EncryptionHelper.encrypt(key, plain.getBytes(StandardCharsets.UTF_8));
+
+        byte[] iterBytes = ByteBuffer.allocate(Constants.INT_LENGTH).putInt(iter).array();
+        byte[] data = new byte[Constants.INT_LENGTH + Constants.ENCRYPTION_IV_LENGTH + encrypted.length];
+
+        System.arraycopy(iterBytes, 0, data, 0, Constants.INT_LENGTH);
+        System.arraycopy(salt, 0, data, Constants.INT_LENGTH, Constants.ENCRYPTION_IV_LENGTH);
+        System.arraycopy(encrypted, 0, data, Constants.INT_LENGTH + Constants.ENCRYPTION_IV_LENGTH, encrypted.length);
+
+        return data;
+    }
+
     public static boolean backupToFile(Context context, Uri uri, String password, String plain)
     {
         boolean success;
 
         try {
-            int iter = EncryptionHelper.generateRandomIterations();
-            byte[] salt = EncryptionHelper.generateRandom(Constants.ENCRYPTION_IV_LENGTH);
-
-            SecretKey key = EncryptionHelper.generateSymmetricKeyPBKDF2(password, iter, salt);
-            byte[] encrypted = EncryptionHelper.encrypt(key, plain.getBytes(StandardCharsets.UTF_8));
-
-            byte[] iterBytes = ByteBuffer.allocate(Constants.INT_LENGTH).putInt(iter).array();
-            byte[] data = new byte[Constants.INT_LENGTH + Constants.ENCRYPTION_IV_LENGTH + encrypted.length];
-
-            System.arraycopy(iterBytes, 0, data, 0, Constants.INT_LENGTH);
-            System.arraycopy(salt, 0, data, Constants.INT_LENGTH, Constants.ENCRYPTION_IV_LENGTH);
-            System.arraycopy(encrypted, 0, data, Constants.INT_LENGTH + Constants.ENCRYPTION_IV_LENGTH, encrypted.length);
-
+            byte[] data = encryptBackup(password, plain);
             success = StorageAccessHelper.saveFile(context, uri, data);
         } catch (Exception e) {
             e.printStackTrace();

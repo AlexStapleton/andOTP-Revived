@@ -88,6 +88,9 @@ public class Constants {
     public static final int INTENT_SETTINGS_AUTHENTICATE        = 300;
     public static final int INTENT_SETTINGS_BACKUP_LOCATION     = 301;
 
+    // Permission requests
+    public static final int PERMISSIONS_SETTINGS_POST_NOTIFICATIONS = 400;
+
     // Intent extras
     public final static String EXTRA_AUTH_PASSWORD_KEY              = "password_key";
     public final static String EXTRA_AUTH_NEW_ENCRYPTION            = "new_encryption";
@@ -107,6 +110,7 @@ public class Constants {
 
     final static int ENCRYPTION_KEY_LENGTH  = 16;           // 128-bit encryption key (KeyStore-mode)
     public final static int ENCRYPTION_IV_LENGTH   = 12;
+    public final static int ENCRYPTION_GCM_TAG_LENGTH = 128;  // bits
 
     public final static int INT_LENGTH = 4;
 

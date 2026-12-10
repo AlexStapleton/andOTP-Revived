@@ -49,15 +49,13 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SwitchCompat;
-import androidx.viewpager.widget.ViewPager;
 
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
-import com.heinrichreimersoftware.materialintro.app.IntroActivity;
-import com.heinrichreimersoftware.materialintro.app.SlideFragment;
-import com.heinrichreimersoftware.materialintro.slide.FragmentSlide;
-import com.heinrichreimersoftware.materialintro.slide.SimpleSlide;
 
+import org.shadowice.flocke.andotp.Intro.IntroActivity;
+import org.shadowice.flocke.andotp.Intro.SimpleSlideFragment;
+import org.shadowice.flocke.andotp.Intro.SlideFragment;
 import org.shadowice.flocke.andotp.R;
 import org.shadowice.flocke.andotp.Tasks.FinishIntroTask;
 import org.shadowice.flocke.andotp.Utilities.ConfirmedPasswordTransformationHelper;
@@ -88,70 +86,27 @@ public class IntroScreenActivity extends IntroActivity {
 
         encryptionFragment.setEncryptionChangedCallback(newEncryptionType -> authenticationFragment.updateEncryptionType(newEncryptionType));
 
-        setButtonBackFunction(BUTTON_BACK_FUNCTION_BACK);
+        addSlide(SimpleSlideFragment.newInstance(R.string.intro_slide1_title, R.string.intro_slide1_desc, false));
 
-        addSlide(new SimpleSlide.Builder()
-                .title(R.string.intro_slide1_title)
-                .description(R.string.intro_slide1_desc)
-                .background(R.color.colorPrimary)
-                .backgroundDark(R.color.colorPrimaryDark)
-                .canGoBackward(false)
-                .scrollable(false)
-                .build()
-        );
-
-        addSlide(new FragmentSlide.Builder()
-                .background(R.color.colorPrimary)
-                .backgroundDark(R.color.colorPrimaryDark)
-                .fragment(encryptionFragment)
-                .build()
-        );
+        addSlide(encryptionFragment);
 
         // Tell the fragment where it is located
         authenticationFragment.setSlidePos(getSlides().size());
 
-        addSlide(new FragmentSlide.Builder()
-                .background(R.color.colorPrimary)
-                .backgroundDark(R.color.colorPrimaryDark)
-                .fragment(authenticationFragment)
-                .build()
-        );
-
-        addSlide(new FragmentSlide.Builder()
-                .background(R.color.colorPrimary)
-                .backgroundDark(R.color.colorPrimaryDark)
-                .fragment(androidSyncFragment)
-                .build()
-        );
-
-        addSlide(new FragmentSlide.Builder()
-                .background(R.color.colorPrimary)
-                .backgroundDark(R.color.colorPrimaryDark)
-                .fragment(introFinishedFragment)
-                .build()
-        );
+        addSlide(authenticationFragment);
+        addSlide(androidSyncFragment);
+        addSlide(introFinishedFragment);
 
         addOnNavigationBlockedListener((position, direction) -> {
             if (position == 2)
                 authenticationFragment.flashWarning();
         });
 
-        addOnPageChangeListener(new ViewPager.OnPageChangeListener() {
-            @Override
-            public void onPageSelected(int position) {
-                // The second part is needed to prevent the function from being triggered a second
-                // time when clicking the finish button in the last slide
-                if (position == getCount() - 1 && getCurrentSlidePosition() < getCount())
-                    introFinishedFragment.saveSettings(encryptionFragment.getEncryptionType(), authenticationFragment.getAuthMethod(), authenticationFragment.getPassword(), androidSyncFragment.getSyncEnabled());
-            }
-
-            @Override
-            public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
-            }
-
-            @Override
-            public void onPageScrollStateChanged(int state) {
-            }
+        addOnSlideSelectedListener(position -> {
+            // Finishing the intro (the "done" button on the last slide) does not select a slide,
+            // so this only runs once each time the last slide is reached.
+            if (position == getCount() - 1)
+                introFinishedFragment.saveSettings(encryptionFragment.getEncryptionType(), authenticationFragment.getAuthMethod(), authenticationFragment.getPassword(), androidSyncFragment.getSyncEnabled());
         });
     }
 
@@ -162,11 +117,6 @@ public class IntroScreenActivity extends IntroActivity {
         data.putExtra(Constants.EXTRA_INTRO_ENCRYPTION_KEY, encryptionKey);
 
         return data;
-    }
-
-    @Override
-    public void onBackPressed() {
-        // We don't want users to quit the intro screen and end up in an uninitialized state
     }
 
     public static class EncryptionFragment extends SlideFragment {

@@ -14,8 +14,12 @@
     <!-- General styles -->
     <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
 
-    <style name="Theme.Intro.Solid" parent="Theme.Intro">
-        <item name="android:windowIsTranslucent">false</item>
+    <!-- First-run setup (replaces the theme of the discontinued material-intro library) -->
+    <style name="AppTheme.Intro" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+        <item name="android:windowBackground">@color/colorPrimary</item>
     </style>
 
     <!-- Light application theme -->

@@ -51,4 +51,9 @@
         generated, please wait…</string>
 
     <string name="intro_slide_android_backup_desc">Android sync is a feature built in to android used to back up app data to a 3rd party service (usually Google). Backups are always encrypted and unaccessible to 3rd parties without your master password. Requires use of Password encryption method.</string>
+
+    <!-- Navigation of the intro screen (content descriptions for accessibility) -->
+    <string name="intro_button_back">Back</string>
+    <string name="intro_button_next">Next</string>
+    <string name="intro_button_finish">Finish</string>
 </resources>

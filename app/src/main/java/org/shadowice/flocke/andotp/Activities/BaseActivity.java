@@ -22,6 +22,7 @@
 
 package org.shadowice.flocke.andotp.Activities;
 
+import androidx.core.content.ContextCompat;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -37,7 +38,8 @@ public abstract class BaseActivity extends ThemedActivity {
         super.onCreate(savedInstanceState);
 
         screenOffReceiver = new ScreenOffReceiver();
-        registerReceiver(screenOffReceiver, screenOffReceiver.filter);
+        // Android 14+ requires dynamically registered receivers to declare whether they are exported
+        ContextCompat.registerReceiver(this, screenOffReceiver, screenOffReceiver.filter, ContextCompat.RECEIVER_NOT_EXPORTED);
     }
 
     @Override
