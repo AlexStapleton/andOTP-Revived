@@ -269,13 +269,71 @@
                     android:layout_height="wrap_content"
                     android:text="@string/about_title_authors"/>
 
+                <!-- Maintainer of andOTP-Revived -->
+                <LinearLayout
+                    android:id="@+id/aboutLayoutMaintainer"
+                    android:orientation="horizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/activity_margin_small"
+                    android:paddingTop="@dimen/activity_margin_small"
+                    android:paddingBottom="@dimen/activity_margin_small"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:gravity="center_vertical" >
+
+                    <ImageView
+                        android:id="@+id/aboutImgMaintainer"
+                        android:layout_width="@dimen/author_image_size"
+                        android:layout_height="@dimen/author_image_size"
+                        android:layout_marginStart="@dimen/activity_margin"
+                        android:layout_marginEnd="@dimen/activity_margin"
+                        android:padding="@dimen/activity_margin_small"
+                        app:srcCompat="@drawable/ic_account_circle_gray" />
+
+                    <LinearLayout
+                        android:id="@+id/aboutLayoutMaintainerContent"
+                        android:orientation="vertical"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical" >
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/about_name_maintainer"
+                            android:textAppearance="?android:attr/textAppearanceMedium"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textAppearance="?android:attr/textAppearanceSmall"
+                            android:text="@string/about_label_main_developer"/>
+
+                        <TextView
+                            android:id="@+id/about_maintainer_donate"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:paddingTop="@dimen/activity_margin_small"
+                            android:background="?android:attr/selectableItemBackground"
+                            android:textAppearance="?android:attr/textAppearanceMedium"
+                            android:textStyle="bold"
+                            android:text="@string/about_label_donate" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1px"
+                    android:background="?attr/about_libraries_dividerLight_openSource"
+                    android:layout_margin="@dimen/activity_margin" />
+
                 <!-- 1st author -->
                 <LinearLayout
                     android:id="@+id/aboutLayoutAuthor1"
                     android:orientation="horizontal"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/activity_margin_small"
                     android:paddingTop="@dimen/activity_margin_small"
                     android:paddingBottom="@dimen/activity_margin_small"
                     android:background="?android:attr/selectableItemBackground"
@@ -307,7 +365,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:textAppearance="?android:attr/textAppearanceSmall"
-                            android:text="@string/about_label_main_developer"/>
+                            android:text="@string/about_label_original_main_developer"/>
                     </LinearLayout>
                 </LinearLayout>
 
@@ -355,7 +413,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:textAppearance="?android:attr/textAppearanceSmall"
-                            android:text="@string/about_label_developer"/>
+                            android:text="@string/about_label_original_developer"/>
                     </LinearLayout>
                 </LinearLayout>
 

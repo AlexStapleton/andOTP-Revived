@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="about_activity_title">About</string>
 
     <string name="about_description">Open source two-factor authentication for Android</string>
@@ -21,11 +21,14 @@
 
     <string name="about_label_main_developer">Main developer</string>
     <string name="about_label_developer">Developer</string>
+    <string name="about_label_original_main_developer" tools:ignore="MissingTranslation">Main developer of the original andOTP</string>
+    <string name="about_label_original_developer" tools:ignore="MissingTranslation">Developer of the original andOTP</string>
     <string name="about_label_original_author">Author of the original app</string>
     <string name="about_label_original_app">Original App</string>
     <string name="about_label_website">Website</string>
     <string name="about_label_github" translatable="false">Github</string>
     <string name="about_label_donate">Donate</string>
+    <string name="about_name_maintainer" translatable="false">AlexStapleton</string>
     <string name="about_name_author1" translatable="false">Jakob Nixdorf</string>
     <string name="about_name_author_original" translatable="false">Bruno Bierbaumer</string>
     <string name="about_name_author2" translatable="false">Richy HBM</string>
@@ -47,7 +50,7 @@
 
     <!-- Support -->
     <string name="about_title_support">Support development</string>
-    <string name="about_desc_support">Find out how you can support the development of andOTP</string>
+    <string name="about_desc_support">Find out how you can support the development of andOTP-Revived</string>
 
     <string name="about_title_special_features">Special features</string>
     <string name="about_dialog_special_features">Are you sure you want to enable the special

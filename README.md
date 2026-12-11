@@ -112,6 +112,13 @@ andOTP-Revived uses the same backup format as andOTP, so these community tools s
 
 Coming from the original andOTP: see [Moving from andOTP](#moving-from-andotp) above. For other 2FA apps, the original project's [migration wiki page](https://github.com/andOTP/andOTP/wiki/Migration) still applies.
 
+## Support development
+
+andOTP-Revived is developed by [AlexStapleton](https://github.com/AlexStapleton). If the app is useful to
+you, you can support its development through
+**[GitHub Sponsors](https://github.com/sponsors/AlexStapleton)**. Bug reports, testing on different
+devices and pull requests help just as much.
+
 ## Contribute:
 
  * **Bug reports and feature requests**: use the [issue tracker](https://github.com/AlexStapleton/andOTP-Revived/issues) of this repository. Please do not report problems with this fork to the original andOTP project.

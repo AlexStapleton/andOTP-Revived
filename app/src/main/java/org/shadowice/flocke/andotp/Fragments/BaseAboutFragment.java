@@ -26,10 +26,14 @@ import org.shadowice.flocke.andotp.Utilities.Settings;
 import org.shadowice.flocke.andotp.Utilities.Tools;
 
 public class BaseAboutFragment extends Fragment {
-    private static final String GITHUB_URI = "https://github.com/andOTP/andOTP";
+    private static final String GITHUB_URI = "https://github.com/AlexStapleton/andOTP-Revived";
     private static final String CHANGELOG_URI = GITHUB_URI + "/blob/master/CHANGELOG.md";
     private static final String MIT_URI = GITHUB_URI + "/blob/master/LICENSE.txt";
-    private static final String FAQ_URI = GITHUB_URI + "/wiki/Frequently-Asked-Questions";
+    // The FAQ lives in the original project's wiki
+    private static final String FAQ_URI = "https://github.com/andOTP/andOTP/wiki/Frequently-Asked-Questions";
+
+    private static final String MAINTAINER_GITHUB = "https://github.com/AlexStapleton";
+    static final String MAINTAINER_DONATE = "https://github.com/sponsors/AlexStapleton";
 
     private static final String AUTHOR1_GITHUB = "https://github.com/flocke";
     private static final String AUTHOR2_GITHUB = "https://github.com/richyhbm";
@@ -39,13 +43,13 @@ public class BaseAboutFragment extends Fragment {
 
     private static final String CONTRIBUTORS_URI = GITHUB_URI + "/graphs/contributors";
 
-    private static final String SUPPORT_URI = GITHUB_URI + "/blob/master/README.md#contribute";
+    private static final String SUPPORT_URI = GITHUB_URI + "#support-development";
 
     private Settings settings;
 
     static final int[] imageResources = {
             R.id.aboutImgVersion, R.id.aboutImgLicense, R.id.aboutImgChangelog, R.id.aboutImgSource,
-            R.id.aboutImgFaq, R.id.aboutImgAuthor2, R.id.aboutImgAuthorOriginal,
+            R.id.aboutImgFaq, R.id.aboutImgMaintainer, R.id.aboutImgAuthor2, R.id.aboutImgAuthorOriginal,
             R.id.aboutImgContributors, R.id.aboutImgSupport
     };
 
@@ -134,6 +138,15 @@ public class BaseAboutFragment extends Fragment {
             }
         });
         faq.setOnClickListener((View view) -> openURI(FAQ_URI));
+
+        v.findViewById(R.id.aboutLayoutMaintainer).setOnClickListener(view -> openURI(MAINTAINER_GITHUB));
+        v.findViewById(R.id.about_maintainer_donate).setOnClickListener(view -> {
+            try {
+                openURI(MAINTAINER_DONATE);
+            } catch (Exception ignored) {
+                copyToClipboard(MAINTAINER_DONATE);
+            }
+        });
 
         LinearLayout author1Layout = v.findViewById(R.id.aboutLayoutAuthor1);
         author1Layout.setOnClickListener(new View.OnClickListener() {
