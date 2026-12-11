@@ -9,7 +9,7 @@ assignees: flocke
 
 Check if all requirements are fulfilled otherwise the issue will be closed without any comment
 
-  * Check the [FAQ](https://github.com/andOTP/andOTP/wiki/Frequently-Asked-Questions) and search the [already reported issues](https://github.com/andOTP/andOTP/issues) before opening a new one!
+  * Check the [FAQ](https://github.com/andOTP/andOTP/wiki/Frequently-Asked-Questions) and search the [already reported issues](https://github.com/AlexStapleton/andOTP-Revived/issues) before opening a new one!
   * Try again after clearing the apps data before posting (**don't forget to backup**)
   * Fill in **all** the details below
   * Record a logcat: https://goo.gl/mc71vk
@@ -21,7 +21,7 @@ Check if all requirements are fulfilled otherwise the issue will be closed witho
 #### General information
 
 * **App version:**
-* **App source:** Google Play / F-Droid / GitHub / ...
+* **Installed from:** GitHub release / own build
 * **Android Version:**
 * **Custom ROM:**
 
