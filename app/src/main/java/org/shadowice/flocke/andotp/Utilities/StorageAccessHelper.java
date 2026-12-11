@@ -16,14 +16,38 @@ public class StorageAccessHelper {
     public static boolean saveFile(Context context, Uri file, byte[] data) {
         boolean success = true;
 
+        // "w" doesn't truncate on every storage provider: overwriting an existing backup with a
+        // shorter one left the old file's tail behind, and an encrypted backup then failed to open
+        // as if the password were wrong. Ask for truncation ("wt") and also cut the file to size.
+        ParcelFileDescriptor pfd;
         try {
-            ParcelFileDescriptor pfd = context.getContentResolver().openFileDescriptor(file, "w");
-            FileOutputStream fileOutputStream = new FileOutputStream(pfd.getFileDescriptor());
+            pfd = context.getContentResolver().openFileDescriptor(file, "wt");
+        } catch (IllegalArgumentException | IOException e) {
+            try {
+                pfd = context.getContentResolver().openFileDescriptor(file, "w");
+            } catch (Exception e2) {
+                e2.printStackTrace();
+                return false;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
+        }
 
+        if (pfd == null)
+            return false;
+
+        try (ParcelFileDescriptor descriptor = pfd;
+             FileOutputStream fileOutputStream = new FileOutputStream(descriptor.getFileDescriptor())) {
             fileOutputStream.write(data);
 
-            fileOutputStream.close();
-            pfd.close();
+            try {
+                fileOutputStream.getChannel().truncate(data.length);
+            } catch (IOException ignored) {
+                // Not every provider's file descriptor supports it; "wt" already truncated
+            }
+
+            fileOutputStream.flush();
         } catch (IOException e) {
             e.printStackTrace();
             success = false;

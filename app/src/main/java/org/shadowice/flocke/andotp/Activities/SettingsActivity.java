@@ -65,6 +65,7 @@ import org.shadowice.flocke.andotp.Utilities.EncryptionHelper;
 import org.shadowice.flocke.andotp.Utilities.KeyStoreHelper;
 import org.shadowice.flocke.andotp.Utilities.Settings;
 import org.shadowice.flocke.andotp.Utilities.UIHelper;
+import org.shadowice.flocke.andotp.Utilities.UnlockedSession;
 
 import java.util.Locale;
 
@@ -89,6 +90,14 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Only reachable from an unlocked MainActivity. If Android restarted the process, the
+        // session is gone: close instead of working without (or around) the lock.
+        encryptionKey = UnlockedSession.getEncryptionKey();
+        if (encryptionKey == null) {
+            finish();
+            return;
+        }
+
         setTitle(R.string.settings_activity_title);
         setContentView(R.layout.activity_container);
 
@@ -107,19 +116,8 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
         ViewStub stub = findViewById(R.id.container_stub);
         stub.inflate();
 
-        Intent callingIntent = getIntent();
-        byte[] keyMaterial = callingIntent.getByteArrayExtra(Constants.EXTRA_SETTINGS_ENCRYPTION_KEY);
-        if (keyMaterial != null && keyMaterial.length > 0)
-            encryptionKey = EncryptionHelper.generateSymmetricKey(keyMaterial);
-
-        if (savedInstanceState != null) {
+        if (savedInstanceState != null)
             encryptionChanged = savedInstanceState.getBoolean(Constants.EXTRA_SETTINGS_ENCRYPTION_CHANGED, false);
-
-            byte[] encKey = savedInstanceState.getByteArray(Constants.EXTRA_SETTINGS_ENCRYPTION_KEY);
-            if (encKey != null) {
-                encryptionKey = EncryptionHelper.generateSymmetricKey(encKey);
-            }
-        }
 
         fragment = new SettingsFragment();
         fragment.setEncryptionKey(encryptionKey);
@@ -138,7 +136,6 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
         super.onSaveInstanceState(outState);
 
         outState.putBoolean(Constants.EXTRA_SETTINGS_ENCRYPTION_CHANGED, encryptionChanged);
-        outState.putByteArray(Constants.EXTRA_SETTINGS_ENCRYPTION_KEY, encryptionKey.getEncoded());
     }
 
     public void finishWithResult() {
@@ -219,6 +216,8 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
         if (settings.getEncryption() == EncryptionType.KEYSTORE) {
             encryptionKey = KeyStoreHelper.loadEncryptionKeyFromKeyStore(this, false);
             encryptionChanged = true;
+            if (encryptionKey != null)
+                UnlockedSession.unlock(encryptionKey);
         }
     }
 
@@ -233,6 +232,7 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
     public void onSuccessfulEncryptionChange(EncryptionType newEncryptionType, SecretKey newEncryptionKey) {
         encryptionKey = newEncryptionKey;
         encryptionChanged = true;
+        UnlockedSession.unlock(newEncryptionKey);
 
         fragment.encryption.setValue(newEncryptionType.name().toLowerCase(Locale.ROOT));
         fragment.setEncryptionKey(newEncryptionKey);
@@ -324,7 +324,8 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
 
     @Override
     protected void onDestroy() {
-        prefs.unregisterOnSharedPreferenceChangeListener(this);
+        if (prefs != null)
+            prefs.unregisterOnSharedPreferenceChangeListener(this);
         prefs = null;
 
         super.onDestroy();

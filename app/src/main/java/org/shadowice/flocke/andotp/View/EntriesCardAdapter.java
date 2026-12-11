@@ -95,6 +95,9 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
     private List<String> tagsFilter = new ArrayList<>();
 
     private SecretKey encryptionKey = null;
+    // Set when the database exists but couldn't be read. Saving then would overwrite the accounts
+    // still in the file with whatever is in memory, so every save is refused until a load works.
+    private boolean loadFailed = false;
 
     private SortMode sortMode = SortMode.UNSORTED;
     private final TagsAdapter tagsFilterAdapter;
@@ -189,6 +192,11 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
     }
 
     public void saveEntries(boolean auto_backup) {
+        if (loadFailed) {
+            Toast.makeText(context, R.string.toast_database_save_blocked, Toast.LENGTH_LONG).show();
+            return;
+        }
+
         DatabaseHelper.saveDatabase(context, entries.getEntries(), encryptionKey);
 
         if(auto_backup && BackupHelper.autoBackupType(context) == Constants.BackupType.ENCRYPTED) {
@@ -211,6 +219,14 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         if (encryptionKey != null) {
             ArrayList<Entry> newEntries = DatabaseHelper.loadDatabase(context, encryptionKey);
 
+            if (newEntries == null) {
+                if (!loadFailed)
+                    Toast.makeText(context, R.string.toast_database_load_failed, Toast.LENGTH_LONG).show();
+                loadFailed = true;
+                return;
+            }
+
+            loadFailed = false;
             entries.updateEntries(newEntries, true);
             entriesChanged(RecyclerView.NO_POSITION);
         }

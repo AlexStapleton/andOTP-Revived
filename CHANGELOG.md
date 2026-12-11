@@ -1,5 +1,16 @@
 # Changelog
 
+#### v0.9.3-revived
+
+ * Security: After Android closed the app in the background, reopening it from Recents showed all codes (and allowed backups) without asking for the PIN, password or device lock
+ * Bugfix: If the account database could not be read, the app showed an empty list and the next change overwrote all accounts. It now says so and refuses to save. The database is also written safely, so a crash while saving can no longer damage it
+ * Bugfix: Secrets with characters that are not valid Base32 (e.g. 0 instead of O, 1 instead of I) were accepted and gave wrong codes; empty secrets showed 000000
+ * Bugfix: A backup entry with a period of 0 or an invalid number of digits crashed the app on every start
+ * Bugfix: One invalid entry in a backup silently dropped every entry after it; invalid entries are now skipped and counted
+ * Bugfix: Overwriting an existing backup file with a smaller one could leave a damaged file
+ * Bugfix: Accounts scanned from QR codes without an issuer broke sorting and searching by issuer
+ * Tests: RFC 4226/6238 test vectors, entry validation, partial restores, safe database writes
+
 #### v0.9.2-revived
 
  * New feature: Copied codes are removed from the clipboard after a configurable time (default 1 minute)

@@ -227,6 +227,27 @@ you would have to go through a backup/restore again.
   app is in the background Android does not let it read the clipboard, so it clears it without
   checking whether something else was copied in the meantime.
 
+## 6b. Fixed in 0.9.3
+
+Found in a code audit; all are pre-existing andOTP issues.
+
+* Lock bypass: the "authentication required" check only ran when the activity was created without
+  saved state, so after Android killed the process in the background, a restore from Recents skipped
+  it (KeyStore encryption then loaded the key without asking). Backup and Settings also received
+  the raw database key in Intent extras, which Android keeps for Recents. The key now lives only in
+  memory (`UnlockedSession`): after a process restart the app is locked, and Backup/Settings close
+  themselves if there is no unlocked session.
+* Data loss: `DatabaseHelper.loadDatabase` returned an empty list for any error, and the next save
+  replaced the database with it. It now returns `null` for an existing but unreadable database, and
+  every caller refuses to save, back up, merge or re-encrypt in that case. `FileHelper` writes to a
+  temporary file and renames it, so the database is never left half-written.
+* Entry validation: secrets are checked against the Base32 alphabet (spaces, dashes and lowercase
+  allowed) instead of commons-codec silently dropping unknown characters; empty secrets, periods
+  below 1 and digit counts outside 1–10 are rejected for QR codes, links and backups.
+* Restores parse entry by entry (`DatabaseHelper.parseEntries`) and report skipped entries.
+* Backup files are opened with `"wt"` and truncated, since `"w"` does not truncate on every
+  storage provider.
+
 ## 7. Known limitations and possible follow-ups
 
 These still work on Android 17 but use deprecated APIs or are pre-existing behaviour, and were left

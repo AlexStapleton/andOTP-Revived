@@ -68,6 +68,10 @@ public class PlainTextBackupBroadcastReceiver extends BackupBroadcastReceiver {
 
         SecretKey encryptionKey = KeyStoreHelper.loadEncryptionKeyFromKeyStore(context, false);
         ArrayList<Entry> entries = DatabaseHelper.loadDatabase(context, encryptionKey);
+        if (entries == null) {
+            NotificationHelper.notify(context, Constants.NotificationChannel.BACKUP_FAILED, R.string.backup_receiver_title_backup_failed, R.string.backup_receiver_database_unreadable);
+            return;
+        }
 
         PlainTextBackupTask task = new PlainTextBackupTask(context, entries, null);
         task.setCallback(this::handleTaskResult);

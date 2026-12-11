@@ -69,6 +69,7 @@ import org.shadowice.flocke.andotp.Utilities.Constants;
 import org.shadowice.flocke.andotp.Utilities.DatabaseHelper;
 import org.shadowice.flocke.andotp.Utilities.EncryptionHelper;
 import org.shadowice.flocke.andotp.Utilities.Tools;
+import org.shadowice.flocke.andotp.Utilities.UnlockedSession;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -108,6 +109,14 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Only reachable from an unlocked MainActivity. If Android restarted the process, the
+        // session is gone: close instead of working without (or around) the lock.
+        encryptionKey = UnlockedSession.getEncryptionKey();
+        if (encryptionKey == null) {
+            finish();
+            return;
+        }
+
         setTitle(R.string.backup_activity_title);
         setContentView(R.layout.activity_container);
 
@@ -128,9 +137,6 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
         stub.setLayoutResource(R.layout.content_backup);
         View v = stub.inflate();
 
-        Intent callingIntent = getIntent();
-        byte[] keyMaterial = callingIntent.getByteArrayExtra(Constants.EXTRA_BACKUP_ENCRYPTION_KEY);
-        encryptionKey = EncryptionHelper.generateSymmetricKey(keyMaterial);
 
         Spinner spBackupType = v.findViewById(R.id.backupType);
         btnBackup = v.findViewById(R.id.buttonBackup);
@@ -440,11 +446,29 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
     }
 
     private void restoreEntries(String text, boolean finish) {
-        ArrayList<Entry> entries = DatabaseHelper.stringToEntries(text);
+        ArrayList<Entry> entries;
+        int skipped = 0;
+
+        try {
+            DatabaseHelper.ParsedEntries parsed = DatabaseHelper.parseEntries(text);
+            entries = parsed.entries;
+            skipped = parsed.skipped;
+        } catch (Exception e) {
+            entries = new ArrayList<>();
+        }
+
+        if (skipped > 0)
+            Toast.makeText(this, getResources().getQuantityString(R.plurals.backup_toast_import_skipped, skipped, skipped), Toast.LENGTH_LONG).show();
 
         if (entries.size() > 0) {
             if (! swReplace.isChecked()) {
                 ArrayList<Entry> currentEntries = DatabaseHelper.loadDatabase(this, encryptionKey);
+
+                if (currentEntries == null) {
+                    // Merging into a list we couldn't read would save only the backup's entries
+                    Toast.makeText(this, R.string.toast_database_load_failed, Toast.LENGTH_LONG).show();
+                    return;
+                }
 
                 entries.removeAll(currentEntries);
                 entries.addAll(currentEntries);
@@ -478,6 +502,10 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
     private void doBackupPlain(Uri uri) {
         if (Tools.isExternalStorageWritable()) {
             ArrayList<Entry> entries = DatabaseHelper.loadDatabase(this, encryptionKey);
+            if (entries == null) {
+                Toast.makeText(this, R.string.toast_database_load_failed, Toast.LENGTH_LONG).show();
+                return;
+            }
 
             PlainTextBackupTask task = new PlainTextBackupTask(this, entries, uri);
             startBackgroundTask(task, BackupTaskResult.ResultType.BACKUP);
@@ -534,6 +562,10 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
     private void doBackupCryptWithPassword(Uri uri, String password) {
         if (Tools.isExternalStorageWritable()) {
             ArrayList<Entry> entries = DatabaseHelper.loadDatabase(this, encryptionKey);
+            if (entries == null) {
+                Toast.makeText(this, R.string.toast_database_load_failed, Toast.LENGTH_LONG).show();
+                return;
+            }
 
             EncryptedBackupTask task = new EncryptedBackupTask(this, entries, password, uri);
             startBackgroundTask(task, BackupTaskResult.ResultType.BACKUP);
@@ -563,6 +595,10 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
 
     private void backupEncryptedWithPGP(Uri uri, Intent encryptIntent) {
         ArrayList<Entry> entries = DatabaseHelper.loadDatabase(this, encryptionKey);
+        if (entries == null) {
+            Toast.makeText(this, R.string.toast_database_load_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
         String plainJSON = DatabaseHelper.entriesToString(entries);
 
         if (encryptIntent == null) {

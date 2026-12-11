@@ -39,6 +39,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 public class Entry {
     public enum OTPType {
@@ -47,6 +48,9 @@ public class Entry {
 
     private static final OTPType DEFAULT_TYPE = OTPType.TOTP;
     private static final int DEFAULT_PERIOD = 30;
+    private static final int MAX_DIGITS = 10;
+    private static final Pattern BASE32_SEPARATORS = Pattern.compile("[\\s-]");
+    private static final Pattern BASE32_SECRET = Pattern.compile("^[A-Z2-7]+=*$");
     private static final String MOTP_NO_PIN_CODE = "PINREQ";
 
     private static final String JSON_SECRET = "secret";
@@ -90,7 +94,7 @@ public class Entry {
 
     public Entry(OTPType type, String secret, int period, int digits, String issuer, String label, TokenCalculator.HashAlgorithm algorithm, List<String> tags) {
         this.type = type;
-        this.secret = new Base32().decode(secret.toUpperCase(Locale.ROOT));
+        this.secret = decodeBase32Secret(secret);
         this.period = period;
         this.digits = digits;
         this.issuer = issuer;
@@ -102,7 +106,7 @@ public class Entry {
 
     public Entry(OTPType type, String secret, long counter, int digits, String issuer, String label, TokenCalculator.HashAlgorithm algorithm, List<String> tags) {
         this.type = type;
-        this.secret = new Base32().decode(secret.toUpperCase(Locale.ROOT));
+        this.secret = decodeBase32Secret(secret);
         this.counter = counter;
         this.digits = digits;
         this.issuer = issuer;
@@ -177,7 +181,8 @@ public class Entry {
             }
         }
 
-        this.issuer = issuer;
+        // Without an issuer parameter, sorting and searching by issuer used to crash on null
+        this.issuer = issuer != null ? issuer : "";
         this.label = label;
 
         if (secret == null)
@@ -186,7 +191,7 @@ public class Entry {
         if(type == OTPType.MOTP) {
             this.secret = secret.getBytes();
         } else {
-            this.secret = new Base32().decode(secret.toUpperCase(Locale.ROOT));
+            this.secret = decodeBase32Secret(secret);
         }
 
         if (digits != null) {
@@ -210,6 +215,8 @@ public class Entry {
         if (issuer != null) {
             setThumbnailFromIssuer(issuer);
         }
+
+        validate();
     }
 
     public Entry (JSONObject jsonObj)
@@ -283,6 +290,45 @@ public class Entry {
         } catch (Exception e) {
             this.used_frequency = 0;
         }
+
+        validate();
+    }
+
+    /**
+     * Rejects entries that can't produce a working code. Before this check, an empty secret showed
+     * "000000" forever, and a period of 0 or a negative digit count (from a backup or a QR code)
+     * crashed the app every second, on every start, because the entry was already saved.
+     */
+    private void validate() throws Exception {
+        if (secret == null || secret.length == 0)
+            throw new Exception("Empty secret");
+        if (isTimeBased() && period < 1)
+            throw new Exception("Invalid period: " + period);
+        if (digits < 1 || digits > MAX_DIGITS)
+            throw new Exception("Invalid number of digits: " + digits);
+    }
+
+    /**
+     * Decodes a Base32 secret entered or scanned by the user. Spaces and dashes (used to group the
+     * characters) are ignored and lowercase is accepted, but any other character outside the Base32
+     * alphabet is an error. commons-codec silently drops such characters, so a secret typed with
+     * 0 instead of O or 1 instead of I was accepted and then showed wrong codes.
+     *
+     * @throws IllegalArgumentException if the secret is empty or contains invalid characters
+     */
+    public static byte[] decodeBase32Secret(String secret) {
+        if (secret == null)
+            throw new IllegalArgumentException("Empty secret");
+
+        String normalized = BASE32_SEPARATORS.matcher(secret).replaceAll("").toUpperCase(Locale.ROOT);
+        if (!BASE32_SECRET.matcher(normalized).matches())
+            throw new IllegalArgumentException("Invalid Base32 secret");
+
+        byte[] decoded = new Base32().decode(normalized);
+        if (decoded.length == 0)
+            throw new IllegalArgumentException("Empty secret");
+
+        return decoded;
     }
 
     public JSONObject toJSON() throws JSONException {
@@ -628,10 +674,13 @@ public class Entry {
 
     public static boolean validateSecret(String secret, OTPType type) {
         try {
-            if (type == OTPType.MOTP)
+            if (type == OTPType.MOTP) {
+                if (secret.trim().isEmpty())
+                    return false;
                 Hex.decodeHex(secret);
-            else
-                new Base32().decode(secret.toUpperCase(Locale.ROOT));
+            } else {
+                decodeBase32Secret(secret);
+            }
         } catch (Exception e) {
             return false;
         }

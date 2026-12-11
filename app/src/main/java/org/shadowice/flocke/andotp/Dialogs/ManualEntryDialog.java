@@ -199,6 +199,10 @@ public class ManualEntryDialog {
 
             TokenCalculator.HashAlgorithm algorithm = (TokenCalculator.HashAlgorithm) algorithmInput.getSelectedItem();
             int digits = Integer.parseInt(digitsInput.getText().toString());
+            if (digits > 10) {
+                digitsInput.setError(callingActivity.getString(R.string.error_invalid_digits));
+                return;
+            }
 
             String issuer = issuerInput.getText().toString();
             String label = labelInput.getText().toString();

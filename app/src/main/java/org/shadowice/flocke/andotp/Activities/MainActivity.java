@@ -77,6 +77,7 @@ import org.shadowice.flocke.andotp.Utilities.KeyStoreHelper;
 import org.shadowice.flocke.andotp.Utilities.NotificationHelper;
 import org.shadowice.flocke.andotp.Utilities.ScanQRCodeFromFile;
 import org.shadowice.flocke.andotp.Utilities.TokenCalculator;
+import org.shadowice.flocke.andotp.Utilities.UnlockedSession;
 import org.shadowice.flocke.andotp.View.EntriesCardAdapter;
 import org.shadowice.flocke.andotp.View.ItemTouchHelper.SimpleItemTouchHelperCallback;
 import org.shadowice.flocke.andotp.Dialogs.ManualEntryDialog;
@@ -109,7 +110,6 @@ public class MainActivity extends BaseActivity
     private boolean requireAuthentication = false;
 
     private boolean recreateActivity = false;
-    private boolean cacheEncKey = false;
     private boolean focusSearchOnCreate = false;
 
     private Handler handler;
@@ -209,12 +209,14 @@ public class MainActivity extends BaseActivity
 
         encryptionType = settings.getEncryption();
 
-        if (settings.getAuthMethod() != AuthMethod.NONE && savedInstanceState == null)
+        // A restored activity (rotation, or Android restarting the process from Recents) only skips
+        // the lock if this process still holds an unlocked session. After process death it doesn't.
+        if (settings.getAuthMethod() != AuthMethod.NONE && (savedInstanceState == null || !UnlockedSession.isUnlocked()))
             requireAuthentication = true;
 
         setBroadcastCallback(() -> {
             if (settings.getRelockOnScreenOff() && settings.getAuthMethod() != AuthMethod.NONE)
-                requireAuthentication = true;
+                relock();
         });
 
         ProcessLifecycleOwner.get().getLifecycle().addObserver(new ProcessLifecycleObserver());
@@ -311,13 +313,8 @@ public class MainActivity extends BaseActivity
             }
         });
 
-        if (savedInstanceState != null) {
-            byte[] encKey = savedInstanceState.getByteArray("encKey");
-            if (encKey != null) {
-                adapter.setEncryptionKey(EncryptionHelper.generateSymmetricKey(encKey));
-                requireAuthentication = false;
-            }
-        }
+        if (savedInstanceState != null && !requireAuthentication && UnlockedSession.isUnlocked())
+            adapter.setEncryptionKey(UnlockedSession.getEncryptionKey());
 
         recList.setAdapter(adapter);
 
@@ -475,11 +472,6 @@ public class MainActivity extends BaseActivity
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putString("filterString", filterString);
-
-        if (cacheEncKey) {
-            outState.putByteArray("encKey", adapter.getEncryptionKey().getEncoded());
-            cacheEncKey = false;
-        }
     }
 
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
@@ -535,12 +527,11 @@ public class MainActivity extends BaseActivity
             if (encryptionChanged)
                 updateEncryption(newKey);
 
-            if (recreateActivity) {
-                cacheEncKey = true;
+            if (recreateActivity)
                 recreate();
-            }
         } else if (requestCode == Constants.INTENT_MAIN_AUTHENTICATE) {
             if (resultCode != RESULT_OK) {
+                UnlockedSession.lock();
                 Toast.makeText(getBaseContext(), R.string.toast_auth_failed_fatal, Toast.LENGTH_LONG).show();
                 finishAndRemoveTask();
             } else {
@@ -593,10 +584,17 @@ public class MainActivity extends BaseActivity
             }
         }
 
-        if (encryptionKey != null)
+        if (encryptionKey != null) {
             adapter.setEncryptionKey(encryptionKey);
+            UnlockedSession.unlock(encryptionKey);
+        }
 
         populateAdapter();
+    }
+
+    private void relock() {
+        requireAuthentication = true;
+        UnlockedSession.lock();
     }
 
     // Options menu
@@ -696,12 +694,9 @@ public class MainActivity extends BaseActivity
 
         if (id == R.id.action_backup) {
             Intent backupIntent = new Intent(this, BackupActivity.class);
-            backupIntent.putExtra(Constants.EXTRA_BACKUP_ENCRYPTION_KEY, adapter.getEncryptionKey().getEncoded());
             startActivityForResult(backupIntent, Constants.INTENT_MAIN_BACKUP);
         } else if (id == R.id.action_settings) {
             Intent settingsIntent = new Intent(this, SettingsActivity.class);
-            if (adapter.getEncryptionKey() != null)
-                settingsIntent.putExtra(Constants.EXTRA_SETTINGS_ENCRYPTION_KEY, adapter.getEncryptionKey().getEncoded());
             startActivityForResult(settingsIntent, Constants.INTENT_MAIN_SETTINGS);
         } else if (id == R.id.action_about){
             Intent aboutIntent = new Intent(this, AboutActivity.class);
@@ -926,6 +921,7 @@ public class MainActivity extends BaseActivity
 
             @Override
             public void onFinish() {
+                UnlockedSession.lock();
                 authenticate(R.string.auth_msg_authenticate);
                 this.cancel();
             }
@@ -959,8 +955,8 @@ public class MainActivity extends BaseActivity
     private class ProcessLifecycleObserver implements DefaultLifecycleObserver {
         @Override
         public void onStop(@NonNull LifecycleOwner owner) {
-            if (MainActivity.this.settings.getRelockOnBackground())
-                MainActivity.this.requireAuthentication = true;
+            if (MainActivity.this.settings.getRelockOnBackground() && MainActivity.this.settings.getAuthMethod() != AuthMethod.NONE)
+                MainActivity.this.relock();
         }
     }
 

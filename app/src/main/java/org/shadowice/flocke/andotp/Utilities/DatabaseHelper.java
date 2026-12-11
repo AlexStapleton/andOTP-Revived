@@ -28,6 +28,7 @@ import android.content.Context;
 import android.widget.Toast;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.shadowice.flocke.andotp.Database.Entry;
 import org.shadowice.flocke.andotp.R;
 
@@ -37,6 +38,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 
 import javax.crypto.SecretKey;
@@ -102,11 +104,14 @@ public class DatabaseHelper {
             return false;
         }
 
+        if (entries == null)
+            return false;
+
         String jsonString = entriesToString(entries);
 
         try {
             synchronized (DatabaseHelper.DatabaseFileLock) {
-                byte[] data = EncryptionHelper.encrypt(encryptionKey, jsonString.getBytes());
+                byte[] data = EncryptionHelper.encrypt(encryptionKey, jsonString.getBytes(StandardCharsets.UTF_8));
 
                 FileHelper.writeBytesToFile(new File(context.getFilesDir() + "/" + Constants.FILENAME_DATABASE), data);
             }
@@ -121,25 +126,40 @@ public class DatabaseHelper {
         return true;
     }
 
+    /**
+     * Loads and decrypts the account database.
+     *
+     * @return the accounts, an empty list if there is no database yet (first start), or
+     *         <b>null</b> if a database exists but can't be read (wrong key, damaged file). Callers
+     *         must not save anything after a null result: the accounts are still in the file, and
+     *         saving would replace them.
+     */
     public static ArrayList<Entry> loadDatabase(Context context, SecretKey encryptionKey) {
-        ArrayList<Entry> entries = new ArrayList<>();
-
-        if (encryptionKey != null) {
-            try {
-                synchronized (DatabaseHelper.DatabaseFileLock) {
-                    byte[] data = FileHelper.readFileToBytes(new File(context.getFilesDir() + "/" + Constants.FILENAME_DATABASE));
-                    data = EncryptionHelper.decrypt(encryptionKey, data);
-
-                    entries = stringToEntries(new String(data));
-                }
-            } catch (Exception error) {
-                error.printStackTrace();
-            }
-        } else {
+        if (encryptionKey == null) {
             Toast.makeText(context, R.string.toast_encryption_key_empty, Toast.LENGTH_LONG).show();
+            return null;
         }
 
-        return entries;
+        synchronized (DatabaseHelper.DatabaseFileLock) {
+            File database = new File(context.getFilesDir() + "/" + Constants.FILENAME_DATABASE);
+
+            if (!database.exists())
+                return new ArrayList<>();
+
+            try {
+                byte[] data = FileHelper.readFileToBytes(database);
+                data = EncryptionHelper.decrypt(encryptionKey, data);
+
+                ParsedEntries parsed = parseEntries(new String(data, StandardCharsets.UTF_8));
+                if (parsed.skipped > 0)
+                    android.util.Log.w("DatabaseHelper", parsed.skipped + " stored entries could not be read");
+
+                return parsed.entries;
+            } catch (Exception error) {
+                error.printStackTrace();
+                return null;
+            }
+        }
     }
 
     /* Conversion functions */
@@ -158,20 +178,46 @@ public class DatabaseHelper {
         return json.toString();
     }
 
-    public static ArrayList<Entry> stringToEntries(String data) {
+    /** The entries read from a JSON list, plus how many entries in it were invalid and skipped. */
+    public static class ParsedEntries {
+        public final ArrayList<Entry> entries;
+        public final int skipped;
+
+        ParsedEntries(ArrayList<Entry> entries, int skipped) {
+            this.entries = entries;
+            this.skipped = skipped;
+        }
+    }
+
+    /**
+     * Parses a JSON list of entries. An invalid entry is skipped and counted instead of ending the
+     * whole parse, so one bad entry can no longer silently drop every entry after it.
+     *
+     * @throws JSONException if the data isn't a JSON list at all
+     */
+    public static ParsedEntries parseEntries(String data) throws JSONException {
+        JSONArray json = new JSONArray(data);
         ArrayList<Entry> entries = new ArrayList<>();
+        int skipped = 0;
 
-        try {
-            JSONArray json = new JSONArray(data);
-
-            for (int i = 0; i < json.length(); i++) {
-                Entry entry = new Entry(json.getJSONObject(i));
-                entries.add(entry);
+        for (int i = 0; i < json.length(); i++) {
+            try {
+                entries.add(new Entry(json.getJSONObject(i)));
+            } catch (Exception error) {
+                skipped++;
+                error.printStackTrace();
             }
-        } catch (Exception error) {
-            error.printStackTrace();
         }
 
-        return entries;
+        return new ParsedEntries(entries, skipped);
+    }
+
+    public static ArrayList<Entry> stringToEntries(String data) {
+        try {
+            return parseEntries(data).entries;
+        } catch (Exception error) {
+            error.printStackTrace();
+            return new ArrayList<>();
+        }
     }
 }

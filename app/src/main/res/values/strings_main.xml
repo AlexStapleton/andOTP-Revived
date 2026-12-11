@@ -79,6 +79,8 @@
     <string name="toast_entry_exists">This entry already exists</string>
     <string name="toast_invalid_qr_code">Invalid QR Code</string>
     <string name="toast_encryption_key_empty">Encryption key not loaded</string>
+    <string name="toast_database_load_failed">Your accounts could not be read. Nothing will be changed or saved until they can be.</string>
+    <string name="toast_database_save_blocked">Not saved: your accounts could not be read</string>
     <string name="toast_intent_creation_failed">Invalid intent-provided code</string>
     <string name="toast_intent_creation_succeeded">Intent-provided code added</string>
     <string name="toast_file_load_error">Could not open the file</string>
@@ -90,6 +92,7 @@
 
     <!-- Errors -->
     <string name="error_invalid_secret">Invalid secret</string>
+    <string name="error_invalid_digits">Must be between 1 and 10</string>
 
     <!-- Dialogs -->
     <string name="dialog_title_auth">Authenticate</string>

@@ -75,6 +75,10 @@ public class EncryptedBackupBroadcastReceiver extends BackupBroadcastReceiver {
 
         SecretKey encryptionKey = KeyStoreHelper.loadEncryptionKeyFromKeyStore(context, false);
         ArrayList<Entry> entries = DatabaseHelper.loadDatabase(context, encryptionKey);
+        if (entries == null) {
+            NotificationHelper.notify(context, Constants.NotificationChannel.BACKUP_FAILED, R.string.backup_receiver_title_backup_failed, R.string.backup_receiver_database_unreadable);
+            return;
+        }
 
         EncryptedBackupTask task = new EncryptedBackupTask(context, entries, password, null);
         task.setCallback(this::handleTaskResult);

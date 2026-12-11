@@ -79,6 +79,10 @@ public class EncryptionHelper {
             else
                 return EncryptionChangeResult.DECRYPTION_FAILED;
 
+            // Re-encrypting an unreadable database would replace the accounts with an empty list
+            if (entries == null)
+                return EncryptionChangeResult.DECRYPTION_FAILED;
+
             SecretKey newEncryptionKey;
 
             if (newType == Constants.EncryptionType.KEYSTORE) {

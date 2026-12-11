@@ -46,9 +46,28 @@ class FileHelper {
         }
     }
 
+    /**
+     * Writes the file atomically: the data goes to a temporary file that then replaces the target
+     * in one step. If the app is killed or the disk is full halfway through, the old file is still
+     * intact instead of being truncated.
+     */
     static void writeBytesToFile(File file, byte[] data) throws IOException {
-        try (OutputStream out = new FileOutputStream(file)) {
+        File temp = new File(file.getPath() + ".tmp");
+
+        try (FileOutputStream out = new FileOutputStream(temp)) {
             out.write(data);
+            out.getFD().sync();
+        } catch (IOException e) {
+            temp.delete();
+            throw e;
+        }
+
+        try {
+            java.nio.file.Files.move(temp.toPath(), file.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            temp.delete();
+            throw e;
         }
     }
 }
