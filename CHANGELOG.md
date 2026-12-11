@@ -1,5 +1,10 @@
 # Changelog
 
+#### v0.9.4-revived
+
+ * About: AlexStapleton listed as main developer of andOTP-Revived, with a donate link (GitHub Sponsors); the original andOTP authors stay credited
+ * About: Source code, changelog and license links point to the andOTP-Revived repository
+
 #### v0.9.3-revived
 
  * Security: After Android closed the app in the background, reopening it from Recents showed all codes (and allowed backups) without asking for the PIN, password or device lock

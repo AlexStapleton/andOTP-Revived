@@ -15,8 +15,8 @@ android {
         applicationId = "org.shadowice.flocke.andotp.revived"
         minSdk = 26
         targetSdk = 37
-        versionCode = 42
-        versionName = "0.9.3-revived"
+        versionCode = 43
+        versionName = "0.9.4-revived"
         vectorDrawables.useSupportLibrary = true
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
