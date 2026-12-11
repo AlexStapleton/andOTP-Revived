@@ -195,6 +195,14 @@
             android:summary="@string/settings_desc_minimize_on_copy"
             android:defaultValue="false" />
 
+        <ListPreference
+            android:key="@string/settings_key_clear_clipboard"
+            android:title="@string/settings_title_clear_clipboard"
+            android:summary="%s"
+            android:entries="@array/settings_entries_clear_clipboard"
+            android:entryValues="@array/settings_values_clear_clipboard"
+            android:defaultValue="@string/settings_default_clear_clipboard" />
+
         <MultiSelectListPreference
             android:key="@string/settings_key_search_includes"
             android:title="@string/settings_title_search_includes"

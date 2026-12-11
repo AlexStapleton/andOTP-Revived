@@ -61,7 +61,8 @@
         <activity
             android:name=".Activities.IntroScreenActivity"
             android:exported="false"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode"
+            android:windowSoftInputMode="adjustResize"
             android:parentActivityName=".Activities.MainActivity"
             android:theme="@style/AppTheme.Intro" />
         <activity

@@ -1,7 +1,6 @@
 package org.shadowice.flocke.andotp.View.AutoFillable;
 
 import android.content.Context;
-import android.os.Build;
 import android.util.AttributeSet;
 import android.view.autofill.AutofillValue;
 
@@ -36,7 +35,7 @@ public class AutoFillableTextInputEditText extends TextInputEditText {
     @Override
     public void autofill(AutofillValue value) {
         super.autofill(value);
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || listener == null) {
+        if (listener == null) {
             return;
         }
 

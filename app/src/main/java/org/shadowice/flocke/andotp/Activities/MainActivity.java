@@ -363,7 +363,8 @@ public class MainActivity extends BaseActivity
 
                 adapter.updateTimeBasedTokens();
 
-                handler.postDelayed(this, 1000);
+                // Run right after each full second, so new codes appear on time and ticks don't drift
+                handler.postDelayed(this, 1000 - System.currentTimeMillis() % 1000);
             }
         };
 

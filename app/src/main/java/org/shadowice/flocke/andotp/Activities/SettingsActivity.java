@@ -234,7 +234,7 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
         encryptionKey = newEncryptionKey;
         encryptionChanged = true;
 
-        fragment.encryption.setValue(newEncryptionType.name().toLowerCase());
+        fragment.encryption.setValue(newEncryptionType.name().toLowerCase(Locale.ROOT));
         fragment.setEncryptionKey(newEncryptionKey);
     }
 
@@ -282,7 +282,7 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
                 | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
                 | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
 
-        if (android.os.Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && settings.isBackupLocationSet())
+        if (settings.isBackupLocationSet())
             intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, settings.getBackupLocation());
 
         startActivityForResult(intent, Constants.INTENT_SETTINGS_BACKUP_LOCATION);
@@ -409,17 +409,10 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
 
             CheckBoxPreference blockAutofill = (CheckBoxPreference) findPreference(getString(R.string.settings_key_block_autofill));
             CheckBoxPreference autoUnlockAfterAutofill = (CheckBoxPreference) findPreference(getString(R.string.settings_key_auto_unlock_after_autofill));
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                blockAutofill.setEnabled(true);
-                blockAutofill.setSummary(R.string.settings_desc_block_autofill);
-                autoUnlockAfterAutofill.setEnabled(true);
-                autoUnlockAfterAutofill.setSummary(R.string.settings_desc_auto_unlock_after_autofill);
-            } else {
-                blockAutofill.setEnabled(false);
-                blockAutofill.setSummary(R.string.settings_desc_autofill_requires_android_o);
-                autoUnlockAfterAutofill.setEnabled(false);
-                autoUnlockAfterAutofill.setSummary(R.string.settings_desc_autofill_requires_android_o);
-            }
+            blockAutofill.setEnabled(true);
+            blockAutofill.setSummary(R.string.settings_desc_block_autofill);
+            autoUnlockAfterAutofill.setEnabled(true);
+            autoUnlockAfterAutofill.setSummary(R.string.settings_desc_auto_unlock_after_autofill);
 
             // Authentication
             catUI = (PreferenceCategory) findPreference(getString(R.string.settings_key_cat_ui));
@@ -430,7 +423,7 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
 
             encryption.setOnPreferenceChangeListener((preference, o) -> {
                 String newEncryption = (String) o;
-                EncryptionType encryptionType = EncryptionType.valueOf(newEncryption.toUpperCase());
+                EncryptionType encryptionType = EncryptionType.valueOf(newEncryption.toUpperCase(Locale.ROOT));
                 EncryptionType oldEncryptionType = settings.getEncryption();
                 AuthMethod authMethod = settings.getAuthMethod();
 

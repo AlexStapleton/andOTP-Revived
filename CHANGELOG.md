@@ -1,5 +1,19 @@
 # Changelog
 
+#### v0.9.2-revived
+
+ * New feature: Copied codes are removed from the clipboard after a configurable time (default 1 minute)
+ * Bugfix: Wrong codes for lowercase secrets and broken settings when the phone language is Turkish or Azerbaijani
+ * Bugfix: Android cloud backup / device transfer ignored the "Android sync" setting and copied KeyStore-encrypted data that cannot be used on another device
+ * Bugfix: Backup broadcasts (e.g. from Tasker) could be cut short on Android 14+ when the app was not running
+ * Bugfix: About screen was missing library licenses
+ * Bugfix: Status bar icon of backup notifications showed as a blank square
+ * Bugfix: Keyboard stayed open between setup screens; keyboard covered the setup screen on Android 8–10
+ * Improvement: Codes refresh exactly on the second; less work per refresh
+ * Improvement: Themed (monochrome) launcher icon on Android 13+
+ * Improvement: Release APK about half the size (unused code and resources removed with R8)
+ * Build: Updated dependencies, release script (`scripts/release.ps1`), GitHub Actions build with tests
+
 #### v0.9.1-revived
 
  * Update for Android 17 (target API 37), minimum Android 8.0; new application ID `org.shadowice.flocke.andotp.revived`. See ANDROID17_MIGRATION.md

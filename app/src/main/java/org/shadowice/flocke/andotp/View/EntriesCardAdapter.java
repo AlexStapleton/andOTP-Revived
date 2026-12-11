@@ -226,19 +226,24 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
     public void updateTimeBasedTokens() {
         boolean change = false;
 
+        // Runs every second: read the settings once, not for every entry
+        boolean tapToReveal = settings.getTapToReveal();
+        boolean highlightToken = settings.isHighlightTokenOptionEnabled();
+        boolean individualTimeouts = settings.isShowIndividualTimeoutsEnabled();
+
         for (Entry e : entries.getEntries()) {
             if (e.isTimeBased()) {
-                boolean cardVisible = !settings.getTapToReveal() || e.isVisible();
+                boolean cardVisible = !tapToReveal || e.isVisible();
 
                 boolean item_changed = e.updateOTP(false);
                 boolean color_changed = false;
 
                 // Check color change only if highlighting token feature is enabled and the entry is visible
-                if(settings.isHighlightTokenOptionEnabled())
+                if(highlightToken)
                     color_changed = cardVisible && e.hasColorChanged();
 
                 change = change || item_changed || color_changed ||
-                        (cardVisible && (e.hasNonDefaultPeriod() || settings.isShowIndividualTimeoutsEnabled()));
+                        (cardVisible && (e.hasNonDefaultPeriod() || individualTimeouts));
             }
         }
 

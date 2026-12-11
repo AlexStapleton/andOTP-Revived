@@ -15,3 +15,14 @@ captures
 
 # OS files
 .DS_Store
+
+# Release signing: never commit keys or signed builds
+*.jks
+*.keystore
+*.idsig
+/release/
+/andOTP-revived-*.apk
+
+# Local build output and Android Studio's machine-specific daemon JVM selection
+build-log.txt
+gradle/gradle-daemon-jvm.properties

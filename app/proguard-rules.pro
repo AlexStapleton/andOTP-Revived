@@ -1,17 +1,21 @@
-# Add project specific ProGuard rules here.
-# By default, the flags in this file are appended to flags specified
-# in /Users/bb/Library/Android/sdk/tools/proguard/proguard-android.txt
-# You can edit the include path and order by changing the proguardFiles
-# directive in build.gradle.
+# R8 rules for andOTP-Revived release builds.
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Shrinking is used to cut the APK size (mostly unused library code and resources), not to hide
+# anything: andOTP is open source, and readable stack traces matter more than obfuscation.
+-dontobfuscate
 
-# Add any project specific keep options here:
+# The app's own code is small. Keep all of it so nothing that is looked up by name (fragments
+# referenced from preference XML, tasks, receivers, the backup agent) can be removed or changed.
+-keep class org.shadowice.flocke.andotp.** { *; }
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# AboutActivity passes R.string.class.getFields() to aboutlibraries, which reads the
+# library definitions (define_*, library_*, author_*, license_* strings) by field name.
+-keepclassmembers class **.R$string { public static <fields>; }
+-keep class com.mikepenz.aboutlibraries.** { *; }
+
+# OpenPGP API: AIDL interface and Parcelables exchanged with OpenKeychain by class name.
+-keep class org.openintents.openpgp.** { *; }
+-keep class org.sufficientlysecure.keychain.** { *; }
+
+# QR code scanner: activities and views are created from the manifest/layouts.
+-keep class com.journeyapps.barcodescanner.** { *; }

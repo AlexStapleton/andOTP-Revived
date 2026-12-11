@@ -40,6 +40,7 @@
     <string name="settings_title_split_group_size">Split Token with space</string>
     <string name="settings_title_tag_functionality">Tag selection behavior</string>
     <string name="settings_title_minimize_on_copy">Minimize app after copying OTP</string>
+    <string name="settings_title_clear_clipboard">Clear copied OTP from clipboard</string>
     <string name="settings_title_search_includes">Search behavior</string>
     <string name="settings_title_label_highlight_token">Highlight expiring tokens</string>
     <string name="settings_title_hide_global_timeout">Hide global timeout bar</string>
@@ -255,6 +256,15 @@
         <item>Don\'t split</item>
         <item>After two characters</item>
         <item>After three characters</item>
+    </string-array>
+
+    <string-array name="settings_entries_clear_clipboard">
+        <item>Never</item>
+        <item>After 15 seconds</item>
+        <item>After 30 seconds</item>
+        <item>After 1 minute</item>
+        <item>After 2 minutes</item>
+        <item>After 5 minutes</item>
     </string-array>
 
     <string-array name="settings_entries_tag_functionality">

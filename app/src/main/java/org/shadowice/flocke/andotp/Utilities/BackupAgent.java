@@ -27,11 +27,13 @@ import android.app.backup.BackupAgentHelper;
 import android.app.backup.BackupDataInput;
 import android.app.backup.BackupDataOutput;
 import android.app.backup.FileBackupHelper;
+import android.app.backup.FullBackupDataOutput;
 import android.app.backup.SharedPreferencesBackupHelper;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 
 
+import java.io.File;
 import java.io.IOException;
 
 public class BackupAgent extends BackupAgentHelper {
@@ -56,6 +58,40 @@ public class BackupAgent extends BackupAgentHelper {
             }
         }
         Log.d(BackupAgent.class.getSimpleName(), stringBuilder.toString());
+    }
+
+    /**
+     * Cloud backups and device-to-device transfers. Because the manifest sets fullBackupOnly, Android
+     * (6.0+) only ever calls this method, never the key/value {@link #onBackup}, so the "Android sync"
+     * setting has to be enforced here. The default implementation copied the entire data directory
+     * regardless of that setting, including databases encrypted with a KeyStore key that cannot be
+     * used on another device.
+     *
+     * Only the files the key/value helpers above would back up are included: the preferences and the
+     * (password-encrypted) database. The wrapped KeyStore key (otp.key) never leaves the device.
+     */
+    @Override
+    public void onFullBackup(FullBackupDataOutput data) throws IOException {
+        Settings settings = new Settings(this);
+        boolean enabled = settings.getAndroidBackupServiceEnabled()
+                && settings.getEncryption() == Constants.EncryptionType.PASSWORD;
+
+        Log.d(BackupAgent.class.getSimpleName(), "onFullBackup called, backup " + (enabled ? "enabled" : "disabled"));
+
+        if (!enabled)
+            return;
+
+        File prefs = new File(getDataDir(), "shared_prefs/" + getDefaultSharedPreferencesName() + ".xml");
+        if (prefs.exists())
+            fullBackupFile(prefs, data);
+
+        synchronized (DatabaseHelper.DatabaseFileLock) {
+            for (String name : new String[] { Constants.FILENAME_DATABASE, Constants.FILENAME_DATABASE_BACKUP }) {
+                File file = new File(getFilesDir(), name);
+                if (file.exists())
+                    fullBackupFile(file, data);
+            }
+        }
     }
 
     @Override

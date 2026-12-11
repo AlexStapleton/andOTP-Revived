@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Resource shrinking: aboutlibraries looks these strings up by name at runtime. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/define_*,@string/library_*,@string/author_*,@string/license_*" />

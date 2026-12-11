@@ -62,6 +62,7 @@ import org.shadowice.flocke.andotp.Utilities.ConfirmedPasswordTransformationHelp
 import org.shadowice.flocke.andotp.Utilities.Constants;
 import org.shadowice.flocke.andotp.Utilities.EditorActionHelper;
 import org.shadowice.flocke.andotp.Utilities.UIHelper;
+import java.util.Locale;
 
 public class IntroScreenActivity extends IntroActivity {
     private EncryptionFragment encryptionFragment;
@@ -139,7 +140,7 @@ public class IntroScreenActivity extends IntroActivity {
 
             selectionMapping = new SparseArray<>();
             for (int i = 0; i < encValues.length; i++)
-                selectionMapping.put(i, Constants.EncryptionType.valueOf(encValues[i].toUpperCase()));
+                selectionMapping.put(i, Constants.EncryptionType.valueOf(encValues[i].toUpperCase(Locale.ROOT)));
         }
 
         public Constants.EncryptionType getEncryptionType() {

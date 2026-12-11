@@ -37,6 +37,7 @@
     <string name="settings_key_tap_single" translatable="false">pref_tap_single</string>
     <string name="settings_key_tap_double" translatable="false">pref_tap_double</string>
     <string name="settings_key_minimize_on_copy" translatable="false">pref_minimize_on_copy</string>
+    <string name="settings_key_clear_clipboard" translatable="false">pref_clear_clipboard</string>
     <string name="settings_key_thumbnail_size" translatable="false">pref_thumbnail_size</string>
     <string name="settings_key_split_group_size" translatable="false">pref_split_group_size</string>
     <string name="settings_key_tag_functionality" translatable="false">pref_tag_functionality</string>
@@ -93,6 +94,7 @@
     <string name="settings_default_thumbnail_size" translatable="false">46dp</string>
     <string name="settings_default_split_group_size" translatable="false">3</string>
     <string name="settings_default_tag_functionality" translatable="false">or</string>
+    <string name="settings_default_clear_clipboard" translatable="false">60</string>
     <string name="settings_default_auto_backup_password_enc" translatable="false">off</string>
 
     <string-array name="settings_defaults_search_includes">
@@ -214,6 +216,16 @@
         <item>0</item>
         <item>2</item>
         <item>3</item>
+    </string-array>
+
+    <!-- Seconds, 0 = never -->
+    <string-array name="settings_values_clear_clipboard" translatable="false">
+        <item>0</item>
+        <item>15</item>
+        <item>30</item>
+        <item>60</item>
+        <item>120</item>
+        <item>300</item>
     </string-array>
 
     <string-array name="settings_values_tag_functionality" translatable="false">

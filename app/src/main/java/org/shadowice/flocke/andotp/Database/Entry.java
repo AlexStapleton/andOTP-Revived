@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Locale;
 
 public class Entry {
     public enum OTPType {
@@ -89,7 +90,7 @@ public class Entry {
 
     public Entry(OTPType type, String secret, int period, int digits, String issuer, String label, TokenCalculator.HashAlgorithm algorithm, List<String> tags) {
         this.type = type;
-        this.secret = new Base32().decode(secret.toUpperCase());
+        this.secret = new Base32().decode(secret.toUpperCase(Locale.ROOT));
         this.period = period;
         this.digits = digits;
         this.issuer = issuer;
@@ -101,7 +102,7 @@ public class Entry {
 
     public Entry(OTPType type, String secret, long counter, int digits, String issuer, String label, TokenCalculator.HashAlgorithm algorithm, List<String> tags) {
         this.type = type;
-        this.secret = new Base32().decode(secret.toUpperCase());
+        this.secret = new Base32().decode(secret.toUpperCase(Locale.ROOT));
         this.counter = counter;
         this.digits = digits;
         this.issuer = issuer;
@@ -185,7 +186,7 @@ public class Entry {
         if(type == OTPType.MOTP) {
             this.secret = secret.getBytes();
         } else {
-            this.secret = new Base32().decode(secret.toUpperCase());
+            this.secret = new Base32().decode(secret.toUpperCase(Locale.ROOT));
         }
 
         if (digits != null) {
@@ -195,7 +196,7 @@ public class Entry {
         }
 
         if (algorithm != null) {
-            this.algorithm = TokenCalculator.HashAlgorithm.valueOf(algorithm.toUpperCase());
+            this.algorithm = TokenCalculator.HashAlgorithm.valueOf(algorithm.toUpperCase(Locale.ROOT));
         } else {
             this.algorithm = TokenCalculator.DEFAULT_ALGORITHM;
         }
@@ -213,7 +214,7 @@ public class Entry {
 
     public Entry (JSONObject jsonObj)
             throws Exception {
-        this.secret = new Base32().decode(jsonObj.getString(JSON_SECRET).toUpperCase());
+        this.secret = new Base32().decode(jsonObj.getString(JSON_SECRET).toUpperCase(Locale.ROOT));
         this.label = jsonObj.getString(JSON_LABEL);
 
         try {
@@ -630,7 +631,7 @@ public class Entry {
             if (type == OTPType.MOTP)
                 Hex.decodeHex(secret);
             else
-                new Base32().decode(secret.toUpperCase());
+                new Base32().decode(secret.toUpperCase(Locale.ROOT));
         } catch (Exception e) {
             return false;
         }

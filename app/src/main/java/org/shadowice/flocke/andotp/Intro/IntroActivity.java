@@ -37,6 +37,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
@@ -217,6 +218,14 @@ public abstract class IntroActivity extends AppCompatActivity {
     private void goToSlide(int position) {
         if (position == currentPosition || position < 0 || position >= slides.size())
             return;
+
+        // Slides are hidden, not destroyed, so a focused field (e.g. the password) would keep its
+        // focus and the keyboard would stay open over the next slide.
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            focused.clearFocus();
+            WindowCompat.getInsetsController(getWindow(), focused).hide(WindowInsetsCompat.Type.ime());
+        }
 
         getSupportFragmentManager().beginTransaction()
                 .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out)

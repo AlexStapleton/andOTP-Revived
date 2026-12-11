@@ -64,7 +64,15 @@ public class EntryThumbnail {
             }
         }
 
-        return BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher_round);
+        // The launcher icon is an adaptive icon (XML), which BitmapFactory cannot decode
+        Drawable fallback = AppCompatResources.getDrawable(context, R.mipmap.ic_launcher_round);
+        if (fallback == null)
+            return null;
+        int fallbackSize = size > 0 ? size : fallback.getIntrinsicWidth();
+        Bitmap bitmap = Bitmap.createBitmap(fallbackSize, fallbackSize, Bitmap.Config.ARGB_8888);
+        fallback.setBounds(0, 0, fallbackSize, fallbackSize);
+        fallback.draw(new Canvas(bitmap));
+        return bitmap;
     }
 
     private enum AssetType {

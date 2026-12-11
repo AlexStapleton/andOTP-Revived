@@ -93,8 +93,10 @@ Run them with `./gradlew test`.
 * Dependencies updated (AppCompat 1.7.1, Material 1.13.0, Lifecycle 2.10.0, zxing-android-embedded
   4.3.0, speed-dial 3.3.0, ...). `legacy-support-v4` and `androidx.media` dropped; what the app
   actually used from them (`documentfile`, `fragment`) is now declared directly.
-* `proguard-android.txt` → `proguard-android-optimize.txt` (the former is rejected by AGP 9;
-  minification is still disabled).
+* `proguard-android.txt` → `proguard-android-optimize.txt` (the former is rejected by AGP 9).
+* 0.9.2: R8 code and resource shrinking enabled for release builds (APK 9.1 MB → about 4.9 MB),
+  without obfuscation; keep rules in `app/proguard-rules.pro` and `res/raw/keep.xml`. Core library
+  desugaring removed (everything it provided is part of API 26).
 
 ### Android 12 (API 31)
 * `android:exported` declared on every component with an intent filter. The two backup broadcast
@@ -158,6 +160,10 @@ Reviewed against the official list of behavior changes for apps targeting API 37
 
 ## 4. Verification status
 
+**0.9.1 on device (Android 17):** the encrypted backup from andOTP 0.9.0.1 restored all accounts,
+and a generated code was used successfully to log in. The rest of the checklist below still
+applies to every new build, in particular to 0.9.2, the first build with R8 shrinking.
+
 Done in the build environment:
 * `./gradlew assembleDebug assembleRelease`: all four variants (fdroid/play × debug/release) build
   against API 37.
@@ -190,6 +196,11 @@ downloaded by the wrapper.
 ./gradlew assembleFdroidRelease   # or assembleFdroidDebug
 ```
 
+On Windows, `scripts\release.ps1` runs the tests, builds, aligns, signs (apksigner asks for the
+keystore password) and verifies the result, including that it is signed with the expected release
+certificate. The signed APK ends up in `release\`. GitHub Actions (`.github/workflows/build.yml`)
+builds and tests every push.
+
 Release APKs are unsigned. Sign them with your own key (`apksigner`), or install a debug build
 (`app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk`, signed with the local debug key). Keep
 using the same signing key for future updates, otherwise Android will refuse to update the app and
@@ -197,7 +208,26 @@ you would have to go through a backup/restore again.
 
 ---
 
-## 6. Known limitations and possible follow-ups
+## 6. Fixed in 0.9.2
+
+* Android Auto Backup / device-to-device transfer: with `fullBackupOnly="true"` Android only calls
+  `onFullBackup()`, so the "Android sync" toggle (checked in the key/value `onBackup()`) had no
+  effect and the whole data directory was copied, including KeyStore-encrypted data that is useless
+  on another device. `BackupAgent.onFullBackup()` now backs up nothing unless sync is enabled and
+  the database is password-encrypted, and then only the preferences and the database.
+* Turkish/Azerbaijani locale: `toUpperCase()`/`toLowerCase()` without a locale turned `i` into the
+  dotted `İ` (Base32 secrets: wrong codes; enum names in the settings: crashes or lost settings).
+  Internal conversions now use `Locale.ROOT` (`LocaleIndependenceTest`).
+* Backup broadcast receivers use `goAsync()`, so the backup finishes even if the app was only
+  started for the broadcast (Android 14+ freezes such processes after `onReceive()`).
+* About screen: since AGP 8 R classes are not transitive, so the license and component definitions
+  of aboutlibraries were missing from `R.string`; both R classes are passed now.
+* Notification small icon was the adaptive launcher icon (blank square); now a monochrome vector.
+* Copied codes can be removed from the clipboard automatically (default after 1 minute). While the
+  app is in the background Android does not let it read the clipboard, so it clears it without
+  checking whether something else was copied in the meantime.
+
+## 7. Known limitations and possible follow-ups
 
 These still work on Android 17 but use deprecated APIs or are pre-existing behaviour, and were left
 alone to keep this change focused:
@@ -207,10 +237,6 @@ alone to keep this change focused:
   → `BiometricPrompt`.
 * In-app language switching uses `Resources.updateConfiguration` (deprecated) → per-app language
   API (`localeConfig`).
-* Android cloud backup: the manifest uses `fullBackupOnly="true"`, so on Android 6+ the system
-  performs Auto Backup and the "Android backup" toggle (checked in the key/value `onBackup`) has no
-  effect; no `dataExtractionRules` are defined. Unchanged from upstream. It does not affect the
-  file-based migration above (cloud backups are tied to the app ID anyway).
 * Automation apps that sent the backup broadcasts to the official app must target the new package
   `org.shadowice.flocke.andotp.revived`.
 * Static launcher shortcuts use implicit intents (unchanged). If the official andOTP is installed

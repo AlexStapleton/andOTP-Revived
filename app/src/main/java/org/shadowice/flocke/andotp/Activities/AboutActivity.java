@@ -36,6 +36,9 @@ import android.view.ViewStub;
 
 import com.mikepenz.aboutlibraries.LibsBuilder;
 
+import java.lang.reflect.Field;
+import java.util.Arrays;
+
 import org.shadowice.flocke.andotp.Fragments.AboutFragment;
 import org.shadowice.flocke.andotp.R;
 
@@ -70,6 +73,19 @@ public class AboutActivity extends BaseActivity {
         return true;
     }
 
+    /**
+     * aboutlibraries reads its library and license definitions from the R.string fields it is given.
+     * Since AGP 8 R classes are no longer transitive, so the app's R.string only contains the app's
+     * own definitions; the library's (licenses, its own components) live in its own R class.
+     */
+    private static Field[] libraryDefinitionFields() {
+        Field[] app = R.string.class.getFields();
+        Field[] lib = com.mikepenz.aboutlibraries.R.string.class.getFields();
+        Field[] all = Arrays.copyOf(app, app.length + lib.length);
+        System.arraycopy(lib, 0, all, app.length, lib.length);
+        return all;
+    }
+
     private class AboutPageAdapter extends FragmentPagerAdapter {
         AboutPageAdapter(FragmentManager fm) {
             super(fm, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT);
@@ -83,7 +99,7 @@ public class AboutActivity extends BaseActivity {
                     return new AboutFragment();
                 case 1:
                     return new LibsBuilder()
-                            .withFields(R.string.class.getFields())
+                            .withFields(libraryDefinitionFields())
                             .withLicenseShown(true)
                             .withVersionShown(true)
                             .supportFragment();

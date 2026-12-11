@@ -44,6 +44,7 @@ import javax.crypto.SecretKey;
 //   adb shell am broadcast -a org.shadowice.flocke.andotp.broadcast.ENCRYPTED_BACKUP org.shadowice.flocke.andotp.dev
 public class EncryptedBackupBroadcastReceiver extends BackupBroadcastReceiver {
     private Context context;
+    private PendingResult pendingResult;
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -78,6 +79,9 @@ public class EncryptedBackupBroadcastReceiver extends BackupBroadcastReceiver {
         EncryptedBackupTask task = new EncryptedBackupTask(context, entries, password, null);
         task.setCallback(this::handleTaskResult);
 
+        // Keep the process alive until the backup is written: without this, Android 14+ may freeze
+        // or kill an app that was only started for this broadcast as soon as onReceive() returns.
+        pendingResult = goAsync();
         task.execute();
     }
 
@@ -86,6 +90,11 @@ public class EncryptedBackupBroadcastReceiver extends BackupBroadcastReceiver {
             NotificationHelper.notify(context, Constants.NotificationChannel.BACKUP_SUCCESS, R.string.backup_receiver_title_backup_success, result.payload);
         } else {
             NotificationHelper.notify(context, Constants.NotificationChannel.BACKUP_FAILED, R.string.backup_receiver_title_backup_failed, result.messageId);
+        }
+
+        if (pendingResult != null) {
+            pendingResult.finish();
+            pendingResult = null;
         }
     }
 }

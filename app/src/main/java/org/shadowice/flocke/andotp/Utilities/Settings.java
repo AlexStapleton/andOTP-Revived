@@ -196,7 +196,7 @@ public class Settings {
         editor.putBoolean(getResString(R.string.settings_key_security_backup_warning), warningShown);
 
         if (keep_auth) {
-            editor.putString(getResString(R.string.settings_key_auth), authMethod.toString().toLowerCase());
+            editor.putString(getResString(R.string.settings_key_auth), authMethod.toString().toLowerCase(Locale.ROOT));
 
             if (! authCredentials.isEmpty()) {
                 editor.putString(getResString(R.string.settings_key_auth_credentials), authCredentials);
@@ -222,6 +222,17 @@ public class Settings {
 
     public boolean getTapToReveal() {
         return getTapSingle() == Constants.TapMode.REVEAL || getTapDouble() == Constants.TapMode.REVEAL;
+    }
+
+    /**
+     * Seconds after which a copied OTP is removed from the clipboard, 0 to keep it.
+     */
+    public int getClearClipboardDelay() {
+        try {
+            return Integer.parseInt(getString(R.string.settings_key_clear_clipboard, R.string.settings_default_clear_clipboard));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     public int getTapToRevealTimeout() {
@@ -306,11 +317,11 @@ public class Settings {
 
     public EncryptionType getEncryption() {
         String encType = getString(R.string.settings_key_encryption, R.string.settings_default_encryption);
-        return EncryptionType.valueOf(encType.toUpperCase());
+        return EncryptionType.valueOf(encType.toUpperCase(Locale.ROOT));
     }
 
     public void setEncryption(EncryptionType encryptionType) {
-        setEncryption(encryptionType.name().toLowerCase());
+        setEncryption(encryptionType.name().toLowerCase(Locale.ROOT));
     }
 
     public void setEncryption(String encryption) {
@@ -560,7 +571,7 @@ public class Settings {
 
     public Constants.TagFunctionality getTagFunctionality() {
         String tagFunctionality = getString(R.string.settings_key_tag_functionality, R.string.settings_default_tag_functionality);
-        return Constants.TagFunctionality.valueOf(tagFunctionality.toUpperCase());
+        return Constants.TagFunctionality.valueOf(tagFunctionality.toUpperCase(Locale.ROOT));
     }
 
 
