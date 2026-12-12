@@ -1,6 +1,6 @@
 # Changelog
 
-#### Unreleased
+#### v0.9.5-revived
 
  * Bugfix: Changes to existing accounts could not be saved (since v0.9.3-revived)
  * Bugfix: With tap-to-reveal and sorting by last / most used, the delete dialog could remove a different account than the one it showed
