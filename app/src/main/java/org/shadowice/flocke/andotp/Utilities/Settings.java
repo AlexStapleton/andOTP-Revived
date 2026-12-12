@@ -155,13 +155,6 @@ public class Settings {
                 .apply();
     }
 
-    @SuppressWarnings("SameParameterValue")
-    private void setInt(int keyId, int value) {
-        settings.edit()
-                .putInt(getResString(keyId), value)
-                .apply();
-    }
-
     private void setString(int keyId, String value) {
         settings.edit()
                 .putString(getResString(keyId), value)
@@ -268,9 +261,26 @@ public class Settings {
         return getString(R.string.settings_key_auth_credentials, "");
     }
 
-    public byte[] setAuthCredentials(String plainPassword) {
-        byte[] key = null;
+    /** A hashed password / PIN, ready to be stored, and the encryption key derived together with it. */
+    public static class AuthCredentials {
+        public final String hash;
+        public final int iterations;
+        public final byte[] key;
 
+        AuthCredentials(String hash, int iterations, byte[] key) {
+            this.hash = hash;
+            this.iterations = iterations;
+            this.key = key;
+        }
+    }
+
+    /**
+     * Hashes the password without storing anything, so the database can be encrypted with the new key
+     * before the old credentials are given up.
+     *
+     * @return the new credentials, or null if they could not be generated
+     */
+    public AuthCredentials generateAuthCredentials(String plainPassword) {
         try {
             byte[] salt = getSalt();
             int iterations = EncryptionHelper.benchmarkIterations(plainPassword, salt);
@@ -278,15 +288,40 @@ public class Settings {
             EncryptionHelper.PBKDF2Credentials credentials = EncryptionHelper.generatePBKDF2Credentials(plainPassword, salt, iterations);
             String password = Base64.encodeToString(credentials.password, Base64.URL_SAFE);
 
-            setIterations(iterations);
-            setString(R.string.settings_key_auth_credentials, password);
-
-            key = credentials.key;
+            return new AuthCredentials(password, iterations, credentials.key);
         } catch (NoSuchAlgorithmException | InvalidKeySpecException e) {
             e.printStackTrace();
+            return null;
         }
+    }
 
-        return key;
+    /** The stored credentials, without the key (which can only be derived from the password). */
+    public AuthCredentials getStoredAuthCredentials() {
+        return new AuthCredentials(getAuthCredentials(), getIterations(), null);
+    }
+
+    /**
+     * Stores hash and iterations together and waits until they are on the disk: one without the other
+     * would make the password unusable.
+     *
+     * @return false if they could not be written
+     */
+    @SuppressWarnings("ApplySharedPref")
+    public boolean saveAuthCredentials(AuthCredentials credentials) {
+        return settings.edit()
+                .putString(getResString(R.string.settings_key_auth_credentials), credentials.hash)
+                .putInt(getResString(R.string.settings_key_auth_iterations), credentials.iterations)
+                .commit();
+    }
+
+    public byte[] setAuthCredentials(String plainPassword) {
+        AuthCredentials credentials = generateAuthCredentials(plainPassword);
+
+        if (credentials == null)
+            return null;
+
+        saveAuthCredentials(credentials);
+        return credentials.key;
     }
 
     public void setSalt(byte[] bytes) {
@@ -309,10 +344,6 @@ public class Settings {
 
     public int getIterations() {
         return getIntValue(R.string.settings_key_auth_iterations, Constants.PBKDF2_MIN_AUTH_ITERATIONS);
-    }
-
-    public void setIterations(int value) {
-        setInt(R.string.settings_key_auth_iterations, value);
     }
 
     public EncryptionType getEncryption() {

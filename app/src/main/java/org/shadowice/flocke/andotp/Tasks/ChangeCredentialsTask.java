@@ -5,6 +5,7 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 
 import org.shadowice.flocke.andotp.Utilities.Constants;
+import org.shadowice.flocke.andotp.Utilities.DatabaseHelper;
 import org.shadowice.flocke.andotp.Utilities.EncryptionHelper;
 import org.shadowice.flocke.andotp.Utilities.Settings;
 
@@ -41,22 +42,39 @@ public class ChangeCredentialsTask extends UiBasedBackgroundTask<ChangeCredentia
     @NonNull
     @Override
     protected Result doInBackground() {
-        byte[] newKey = null;
+        Settings.AuthCredentials newCredentials = null;
 
         if (newAuthMethod == Constants.AuthMethod.PASSWORD || newAuthMethod == Constants.AuthMethod.PIN) {
-            if (!password.isEmpty()) {
-                newKey = settings.setAuthCredentials(password);
-            } else {
+            if (password.isEmpty())
                 return new Result(false, null, null);
-            }
+
+            newCredentials = settings.generateAuthCredentials(password);
+
+            if (newCredentials == null)
+                return new Result(false, null, null);
         }
 
-        if (settings.getEncryption() == Constants.EncryptionType.PASSWORD) {
-            if (newKey == null)
+        if (encryptionType == Constants.EncryptionType.PASSWORD) {
+            if (newCredentials == null)
                 return new Result(false, null, null);
 
-            if (EncryptionHelper.tryEncryptionChange(context, oldEncryptionKey, encryptionType, newKey, this) != EncryptionHelper.EncryptionChangeResult.SUCCESS)
+            // Re-encrypt the database first. The old password has to stay valid until that worked:
+            // storing the new one before a failed re-encryption locked the user out of the database.
+            if (EncryptionHelper.tryEncryptionChange(context, oldEncryptionKey, encryptionType, newCredentials.key, this) != EncryptionHelper.EncryptionChangeResult.SUCCESS)
                 return new Result(false, null, null);
+        }
+
+        if (newCredentials != null) {
+            Settings.AuthCredentials oldCredentials = settings.getStoredAuthCredentials();
+
+            if (!settings.saveAuthCredentials(newCredentials)) {
+                // Not on the disk: go back to the old password, together with the old database. If even
+                // that fails keep the new one, which matches the database and is active in memory.
+                if (encryptionType != Constants.EncryptionType.PASSWORD || DatabaseHelper.restoreDatabaseBackup(context)) {
+                    settings.saveAuthCredentials(oldCredentials);
+                    return new Result(false, null, null);
+                }
+            }
         }
 
         // We already persist the new value here so if something happens to the calling preference

@@ -51,6 +51,8 @@ import java.util.Vector;
 
 public class ScanQRCodeFromFile {
 
+    private static final int MAX_PIXELS = 16_000_000;
+
     private static final Map<DecodeHintType, Object> HINTS;
 
     private static final Map<DecodeHintType, Object> HINTS_HARDER;
@@ -67,6 +69,31 @@ public class ScanQRCodeFromFile {
     }
 
 
+    /** Scales very large images down, so decoding them doesn't run out of memory. */
+    static int sampleSize(int width, int height) {
+        int sampleSize = 1;
+
+        while (((long) width / sampleSize) * (height / sampleSize) > MAX_PIXELS)
+            sampleSize *= 2;
+
+        return sampleSize;
+    }
+
+    /** @return the image, or null if it isn't one Android can decode (e.g. SVG or a damaged file) */
+    private static Bitmap decodeImage(byte[] data) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(data, 0, data.length, options);
+
+        if (options.outWidth <= 0 || options.outHeight <= 0)
+            return null;
+
+        options.inSampleSize = sampleSize(options.outWidth, options.outHeight);
+        options.inJustDecodeBounds = false;
+
+        return BitmapFactory.decodeByteArray(data, 0, data.length, options);
+    }
+
     public static String scanQRImage(Context context, Uri uri) {
         //Check if external storage is accessible
         if (!Tools.isExternalStorageReadable()) {
@@ -77,13 +104,18 @@ public class ScanQRCodeFromFile {
         byte[] imageInBytes;
         try {
             imageInBytes = StorageAccessHelper.loadFile(context, uri);
-        } catch (IOException e) {
+        } catch (Exception e) { // Also SecurityException etc., depending on the app providing the file
             e.printStackTrace();
             Toast.makeText(context, R.string.toast_file_load_error, Toast.LENGTH_LONG).show();
             return null;
         }
 
-        Bitmap bMap = BitmapFactory.decodeByteArray(imageInBytes, 0, imageInBytes.length);
+        Bitmap bMap = decodeImage(imageInBytes);
+        if (bMap == null) {
+            Toast.makeText(context, R.string.toast_file_load_error, Toast.LENGTH_LONG).show();
+            return null;
+        }
+
         String contents = null;
         int[] intArray = new int[bMap.getWidth() * bMap.getHeight()];
 

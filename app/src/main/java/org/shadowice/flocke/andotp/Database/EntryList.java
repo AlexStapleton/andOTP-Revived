@@ -36,6 +36,8 @@ public class EntryList {
                 Entry oldEntry = entries.get(oldIdx);
 
                 newEntry.setListId(oldEntry.getListId());
+                // The entry may be revealed right now: its hide timer has to stay cancellable
+                newEntry.setHideTask(oldEntry.getHideTask());
                 entries.set(oldIdx, newEntry);
             }
         }
@@ -57,12 +59,28 @@ public class EntryList {
         return entries.get(pos);
     }
 
-    public void swapEntries(int fromPosition, int toPosition) {
-        Collections.swap(entries, fromPosition, toPosition);
+    /**
+     * Finds an entry by its list ID. Unlike a position or an Entry object, the ID stays valid when the
+     * list is re-sorted or reloaded, e.g. while a dialog for the entry is open.
+     *
+     * @return the entry, or null if it isn't in the list anymore
+     */
+    public Entry getEntryById(long listId) {
+        for (Entry e : entries) {
+            if (e.getListId() == listId)
+                return e;
+        }
+
+        return null;
     }
 
-    public void removeEntry(int pos) {
-        entries.remove(pos);
+    public void removeEntry(Entry entry) {
+        // Compare by ID, equals() would also match a duplicate
+        entries.removeIf(e -> e.getListId() == entry.getListId());
+    }
+
+    public void swapEntries(int fromPosition, int toPosition) {
+        Collections.swap(entries, fromPosition, toPosition);
     }
 
     public int indexOf(Entry e) {

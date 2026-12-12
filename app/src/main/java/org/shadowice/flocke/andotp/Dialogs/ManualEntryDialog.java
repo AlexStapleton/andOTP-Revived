@@ -38,6 +38,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 
 import org.shadowice.flocke.andotp.Activities.MainActivity;
@@ -58,9 +59,9 @@ public class ManualEntryDialog {
         show(callingActivity, settings, adapter, null, null);
     }
 
-    public static void show(final MainActivity callingActivity, Settings settings, final EntriesCardAdapter adapter, Entry oldEntry, UpdateCallback updateCallback) {
+    public static void show(final MainActivity callingActivity, Settings settings, final EntriesCardAdapter adapter, Entry editedEntry, UpdateCallback updateCallback) {
         AppCompatDelegate.setCompatVectorFromResourcesEnabled(true);
-        boolean isNewEntry = oldEntry == null;
+        boolean isNewEntry = editedEntry == null;
 
         ViewGroup container = callingActivity.findViewById(R.id.main_content);
         View inputView = callingActivity.getLayoutInflater().inflate(R.layout.dialog_manual_entry, container, false);
@@ -192,7 +193,8 @@ public class ManualEntryDialog {
             String secret = secretInput.getText().toString().replaceAll("\\s+","");
             Entry.OTPType type = (Entry.OTPType) typeInput.getSelectedItem();
 
-            if (!Entry.validateSecret(secret, type)) {
+            // The secret of an existing entry can't be changed, so its (hidden) input is always empty
+            if (isNewEntry && !Entry.validateSecret(secret, type)) {
                 secretInput.setError(callingActivity.getString(R.string.error_invalid_secret));
                 return;
             }
@@ -201,6 +203,14 @@ public class ManualEntryDialog {
             int digits = Integer.parseInt(digitsInput.getText().toString());
             if (digits > 10) {
                 digitsInput.setError(callingActivity.getString(R.string.error_invalid_digits));
+                return;
+            }
+
+            // Returning to the app reloads the list, which replaces the Entry objects. Look the entry up
+            // again, otherwise the changes end up in an object that isn't part of the list anymore.
+            final Entry oldEntry = isNewEntry ? null : adapter.getEntryById(editedEntry.getListId());
+            if (!isNewEntry && oldEntry == null) {
+                Toast.makeText(callingActivity, R.string.toast_entry_not_found, Toast.LENGTH_LONG).show();
                 return;
             }
 
@@ -333,22 +343,22 @@ public class ManualEntryDialog {
         counterInput.addTextChangedListener(watcher);
 
         if (!isNewEntry) {
-            Entry.OTPType oldType = oldEntry.getType();
+            Entry.OTPType oldType = editedEntry.getType();
 
             typeInput.setSelection(typeAdapter.getPosition(oldType));
-            issuerInput.setText(oldEntry.getIssuer());
-            labelInput.setText(oldEntry.getLabel());
-            secretView.setText(oldEntry.getSecretEncoded());
-            digitsInput.setText(String.format(Locale.ENGLISH ,"%d", oldEntry.getDigits()));
-            algorithmInput.setSelection(algorithmAdapter.getPosition(oldEntry.getAlgorithm()));
+            issuerInput.setText(editedEntry.getIssuer());
+            labelInput.setText(editedEntry.getLabel());
+            secretView.setText(editedEntry.getSecretEncoded());
+            digitsInput.setText(String.format(Locale.ENGLISH ,"%d", editedEntry.getDigits()));
+            algorithmInput.setSelection(algorithmAdapter.getPosition(editedEntry.getAlgorithm()));
 
             if (oldType == Entry.OTPType.TOTP || oldType == Entry.OTPType.STEAM) {
-                periodInput.setText(String.format(Locale.ENGLISH, "%d", oldEntry.getPeriod()));
+                periodInput.setText(String.format(Locale.ENGLISH, "%d", editedEntry.getPeriod()));
             } else if (oldType == Entry.OTPType.HOTP) {
-                counterInput.setText(String.format(Locale.ENGLISH, "%d", oldEntry.getCounter()));
+                counterInput.setText(String.format(Locale.ENGLISH, "%d", editedEntry.getCounter()));
             }
 
-            for(String tag: oldEntry.getTags()) {
+            for(String tag: editedEntry.getTags()) {
                 tagsAdapter.setTagState(tag, true);
             }
             try {

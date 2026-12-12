@@ -46,7 +46,6 @@ import android.widget.TextView;
 import org.shadowice.flocke.andotp.Database.Entry;
 import org.shadowice.flocke.andotp.R;
 import org.shadowice.flocke.andotp.Utilities.Constants;
-import org.shadowice.flocke.andotp.Utilities.EntryThumbnail;
 import org.shadowice.flocke.andotp.Utilities.Settings;
 import org.shadowice.flocke.andotp.Utilities.Tools;
 import org.shadowice.flocke.andotp.View.ItemTouchHelper.ItemTouchHelperViewHolder;
@@ -61,6 +60,8 @@ import static org.shadowice.flocke.andotp.Activities.MainActivity.animatorDurati
 public class EntryViewHolder extends RecyclerView.ViewHolder
         implements ItemTouchHelperViewHolder {
     private final Context context;
+    private final Settings settings;
+    private final ThumbnailCache thumbnailCache;
     private Callback callback;
     private boolean tapToReveal;
 
@@ -79,10 +80,12 @@ public class EntryViewHolder extends RecyclerView.ViewHolder
     private final TextView tags;
     private final MaterialProgressBar progressBar;
 
-    public EntryViewHolder(Context context, final View v, boolean tapToReveal) {
+    public EntryViewHolder(Context context, final View v, Settings settings, ThumbnailCache thumbnailCache) {
         super(v);
 
         this.context = context;
+        this.settings = settings;
+        this.thumbnailCache = thumbnailCache;
 
         card = v.findViewById(R.id.card_view);
         value = v.findViewById(R.id.valueText);
@@ -110,7 +113,7 @@ public class EntryViewHolder extends RecyclerView.ViewHolder
 
         setupOnClickListeners(menuButton, copyButton);
 
-        setTapToReveal(tapToReveal);
+        setTapToReveal(settings.getTapToReveal());
     }
 
     private void setupOnClickListeners(ImageButton menuButton, ImageButton copyButton) {
@@ -167,8 +170,6 @@ public class EntryViewHolder extends RecyclerView.ViewHolder
     }
 
     public void updateValues(Entry entry) {
-        Settings settings = new Settings(context);
-
         if (entry.getType() == Entry.OTPType.HOTP) {
             counterLayout.setVisibility(View.VISIBLE);
             counter.setText(String.format(Locale.ENGLISH, "%d", entry.getCounter()));
@@ -251,7 +252,7 @@ public class EntryViewHolder extends RecyclerView.ViewHolder
 
         int thumbnailSize = settings.getThumbnailSize();
         if(settings.getThumbnailVisible()) {
-            thumbnailImg.setImageBitmap(EntryThumbnail.getThumbnailGraphic(context, issuerText, labelText, thumbnailSize, entry.getThumbnail()));
+            thumbnailImg.setImageBitmap(thumbnailCache.get(issuerText, labelText, thumbnailSize, entry.getThumbnail()));
         }
 
         if (entry.isTimeBased() && (entry.hasNonDefaultPeriod() || settings.isShowIndividualTimeoutsEnabled())) {

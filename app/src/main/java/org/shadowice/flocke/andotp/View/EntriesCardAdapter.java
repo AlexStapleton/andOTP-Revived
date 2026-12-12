@@ -98,10 +98,13 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
     // Set when the database exists but couldn't be read. Saving then would overwrite the accounts
     // still in the file with whatever is in memory, so every save is refused until a load works.
     private boolean loadFailed = false;
+    // Set while entries are dragged around; the new order is saved once when the drag ends
+    private boolean orderChanged = false;
 
     private SortMode sortMode = SortMode.UNSORTED;
     private final TagsAdapter tagsFilterAdapter;
     private final Settings settings;
+    private final ThumbnailCache thumbnailCache;
 
     private static final int ESTABLISH_PIN_MENU_INDEX = 4;
 
@@ -109,6 +112,7 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         this.context = context;
         this.tagsFilterAdapter = tagsFilterAdapter;
         this.settings = new Settings(context);
+        this.thumbnailCache = new ThumbnailCache(context);
         this.taskHandler = new Handler(Looper.getMainLooper());
         this.entries = new EntryList();
 
@@ -155,8 +159,29 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         }
     }
 
-    private int getRealIndex(int displayPosition) {
-        return entries.indexOf(displayedEntries.get(displayPosition));
+    /**
+     * The entry with the given list ID, or null if it was removed. Dialogs, menus and timers must keep
+     * the ID instead of a position or an Entry object: the list can be re-sorted (sorting by last or
+     * most used) or reloaded (returning to the app) in the meantime.
+     */
+    public Entry getEntryById(long listId) {
+        return entries.getEntryById(listId);
+    }
+
+    private int getDisplayPosition(long listId) {
+        for (int i = 0; i < displayedEntries.size(); i++) {
+            if (displayedEntries.get(i).getListId() == listId)
+                return i;
+        }
+
+        return RecyclerView.NO_POSITION;
+    }
+
+    private void notifyEntryChanged(Entry entry) {
+        int position = getDisplayPosition(entry.getListId());
+
+        if (position >= 0)
+            notifyItemChanged(position);
     }
 
     private void entriesChanged(int itemPos) {
@@ -192,12 +217,17 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
     }
 
     public void saveEntries(boolean auto_backup) {
+        orderChanged = false;
+
         if (loadFailed) {
             Toast.makeText(context, R.string.toast_database_save_blocked, Toast.LENGTH_LONG).show();
             return;
         }
 
-        DatabaseHelper.saveDatabase(context, entries.getEntries(), encryptionKey);
+        if (!DatabaseHelper.saveDatabase(context, entries.getEntries(), encryptionKey)) {
+            Toast.makeText(context, R.string.toast_database_save_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
 
         if(auto_backup && BackupHelper.autoBackupType(context) == Constants.BackupType.ENCRYPTED) {
             EncryptedBackupTask task = new EncryptedBackupTask(context, entries.getEntries(), settings.getBackupPasswordEnc(), null);
@@ -205,6 +235,12 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
 
             task.execute();
         }
+    }
+
+    /** Saves the order of the entries if it was changed by dragging and isn't saved yet. */
+    public void saveChangedOrder() {
+        if (orderChanged)
+            saveEntries(false);
     }
 
     private void handleTaskResult(BackupTaskResult result) {
@@ -300,7 +336,7 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
 
         View itemView = LayoutInflater.from(viewGroup.getContext()).inflate(cardLayout, viewGroup, false);
 
-        EntryViewHolder viewHolder = new EntryViewHolder(context, itemView, settings.getTapToReveal());
+        EntryViewHolder viewHolder = new EntryViewHolder(context, itemView, settings, thumbnailCache);
         viewHolder.setCallback(new EntryViewHolder.Callback() {
             @Override
             public void onMoveEventStart() {
@@ -310,6 +346,8 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
 
             @Override
             public void onMoveEventStop() {
+                saveChangedOrder();
+
                 if (callback != null)
                     callback.onMoveEventStop();
             }
@@ -377,7 +415,7 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
 
             @Override
             public void onCounterClicked(int position) {
-                updateEntry(displayedEntries.get(position), entries.getEntry(getRealIndex(position)), position);
+                increaseCounter(displayedEntries.get(position));
             }
 
             @Override
@@ -398,7 +436,7 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
 
     private void copyHandler(final int position, final String text, final boolean dropToBackground) {
         Tools.copyToClipboard(context, text);
-        updateLastUsedAndFrequency(position, getRealIndex(position));
+        updateLastUsedAndFrequency(displayedEntries.get(position));
         if (dropToBackground) {
             ((MainActivity)context).moveTaskToBack(true);
         }
@@ -406,53 +444,50 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
 
     private void cardTapToRevealHandler(final int position) {
         final Entry entry = displayedEntries.get(position);
-        final int realIndex = entries.indexOf(entry);
+        final long listId = entry.getListId();
 
         if (entry.isVisible()) {
-            hideEntry(entry);
+            hideEntry(listId);
         } else {
-            entries.getEntry(realIndex).setHideTask(() -> hideEntry(entry));
-            taskHandler.postDelayed(entries.getEntry(realIndex).getHideTask(), settings.getTapToRevealTimeout() * 1000);
+            cancelHideTask(entry);
+            entry.setHideTask(() -> hideEntry(listId));
+            taskHandler.postDelayed(entry.getHideTask(), settings.getTapToRevealTimeout() * 1000L);
 
-            if (entry.isCounterBased()) {
-                updateEntry(entry, entries.getEntry(realIndex), position);
-            }
+            if (entry.isCounterBased())
+                increaseCounter(entry);
+
             entry.setVisible(true);
-            notifyItemChanged(position);
+            notifyEntryChanged(entry);
         }
     }
 
-    private void updateEntry(Entry entry, Entry realEntry, final int position) {
-        long counter = entry.getCounter() + 1;
-
-        entry.setCounter(counter);
+    private void increaseCounter(Entry entry) {
+        entry.setCounter(entry.getCounter() + 1);
         entry.updateOTP(false);
-        notifyItemChanged(position);
+        notifyEntryChanged(entry);
 
-        realEntry.setCounter(counter);
-        realEntry.updateOTP(false);
-        
         saveEntries(settings.getAutoBackupEncryptedFullEnabled());
     }
 
-    private void hideEntry(Entry entry) {
-        int pos = displayedEntries.indexOf(entry);
-        int realIndex = entries.indexOf(entry);
+    private void cancelHideTask(Entry entry) {
+        if (entry.getHideTask() != null)
+            taskHandler.removeCallbacks(entry.getHideTask());
 
-        if (realIndex >= 0) {
-            entries.getEntry(realIndex).setVisible(false);
-            taskHandler.removeCallbacks(entries.getEntry(realIndex).getHideTask());
-            entries.getEntry(realIndex).setHideTask(null);
-        }
+        entry.setHideTask(null);
+    }
 
-        boolean updateNeeded = updateLastUsedAndFrequency(pos, realIndex);
+    private void hideEntry(long listId) {
+        Entry entry = getEntryById(listId);
 
-        if (pos >= 0) {
-            displayedEntries.get(pos).setVisible(false);
+        // Deleted (or replaced by a restored backup) while it was revealed
+        if (entry == null)
+            return;
 
-            if (updateNeeded)
-                notifyItemChanged(pos);
-        }
+        cancelHideTask(entry);
+        entry.setVisible(false);
+
+        if (updateLastUsedAndFrequency(entry))
+            notifyEntryChanged(entry);
     }
 
     private void setCounter(final int pos) {
@@ -463,6 +498,7 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
 
         final EditText input = new EditText(context);
         input.setLayoutParams(new  FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        final long listId = displayedEntries.get(pos).getListId();
         input.setText(String.format(Locale.ENGLISH, "%d", displayedEntries.get(pos).getCounter()));
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setSingleLine();
@@ -474,14 +510,12 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         AlertDialog dialog = builder.setTitle(R.string.dialog_title_counter)
                 .setView(container)
                 .setPositiveButton(R.string.button_save, (dialogInterface, i) -> {
-                    int realIndex = getRealIndex(pos);
-                    long newCounter = Long.parseLong(input.getEditableText().toString());
+                    Entry e = getEntryById(listId);
+                    if (e == null)
+                        return;
 
-                    displayedEntries.get(pos).setCounter(newCounter);
-                    notifyItemChanged(pos);
-
-                    Entry e = entries.getEntry(realIndex);
-                    e.setCounter(newCounter);
+                    e.setCounter(Long.parseLong(input.getEditableText().toString()));
+                    notifyEntryChanged(e);
 
                     saveEntries(settings.getAutoBackupEncryptedFullEnabled());
                 })
@@ -520,18 +554,9 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         input.addTextChangedListener(counterWatcher);
     }
 
-    private boolean updateLastUsedAndFrequency(int position, int realIndex) {
-        long timeStamp = System.currentTimeMillis();
-        long entryUsedFrequency = entries.getEntry(realIndex).getUsedFrequency();
-
-        if (position >= 0) {
-            long displayEntryUsedFrequency = displayedEntries.get(position).getUsedFrequency();
-            displayedEntries.get(position).setLastUsed(timeStamp);
-            displayedEntries.get(position).setUsedFrequency(displayEntryUsedFrequency + 1);
-        }
-
-        entries.getEntry(realIndex).setLastUsed(timeStamp);
-        entries.getEntry(realIndex).setUsedFrequency(entryUsedFrequency + 1);
+    private boolean updateLastUsedAndFrequency(Entry entry) {
+        entry.setLastUsed(System.currentTimeMillis());
+        entry.setUsedFrequency(entry.getUsedFrequency() + 1);
         saveEntries(false);
 
         if (sortMode == SortMode.LAST_USED) {
@@ -555,7 +580,7 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
             displayedEntries = entries.getEntries();
             notifyItemMoved(fromPosition, toPosition);
 
-            saveEntries(false);
+            orderChanged = true;
         }
 
         return true;
@@ -567,8 +592,9 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         int marginSmall = context.getResources().getDimensionPixelSize(R.dimen.activity_margin_small);
         int marginMedium = context.getResources().getDimensionPixelSize(R.dimen.activity_margin_medium);
 
-        int realIndex = getRealIndex(pos);
-        final ThumbnailSelectionAdapter thumbnailAdapter = new ThumbnailSelectionAdapter(context, entries.getEntry(realIndex).getIssuer(), entries.getEntry(realIndex).getLabel());
+        final Entry entry = displayedEntries.get(pos);
+        final long listId = entry.getListId();
+        final ThumbnailSelectionAdapter thumbnailAdapter = new ThumbnailSelectionAdapter(context, entry.getIssuer(), entry.getLabel());
 
         final EditText input = new EditText(context);
         input.setLayoutParams(new  FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -619,7 +645,6 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
                 .create();
 
         grid.setOnItemClickListener((parent, view, position, id) -> {
-            int realIndex1 = getRealIndex(pos);
             EntryThumbnail.EntryThumbnails thumbnail = EntryThumbnail.EntryThumbnails.Default;
             try {
                 int realPos = thumbnailAdapter.getRealIndex(position);
@@ -628,11 +653,13 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
                 e.printStackTrace();
             }
 
-            Entry e = entries.getEntry(realIndex1);
-            e.setThumbnail(thumbnail);
+            Entry e = getEntryById(listId);
+            if (e != null) {
+                e.setThumbnail(thumbnail);
 
-            saveEntries(settings.getAutoBackupEncryptedFullEnabled());
-            notifyItemChanged(pos);
+                saveEntries(settings.getAutoBackupEncryptedFullEnabled());
+                notifyEntryChanged(e);
+            }
             alert.cancel();
         });
 
@@ -648,6 +675,7 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         final EditText input = new EditText(context);
         input.setLayoutParams(new  FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         input.setRawInputType(InputType.TYPE_NUMBER_VARIATION_PASSWORD  | InputType.TYPE_CLASS_NUMBER);
+        final long listId = displayedEntries.get(pos).getListId();
         input.setText(displayedEntries.get(pos).getPin());
         input.setSingleLine();
         input.requestFocus();
@@ -662,14 +690,12 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
                 .setCancelable(false)
                 .setView(container)
                 .setPositiveButton(R.string.button_accept, (dialogInterface, i) -> {
-                    int realIndex = getRealIndex(pos);
-                    String newPin = input.getEditableText().toString();
-
-                    displayedEntries.get(pos).setPin(newPin);
-                    Entry e = entries.getEntry(realIndex);
-                    e.setPin(newPin);
-                    e.updateOTP(true);
-                    notifyItemChanged(pos);
+                    Entry e = getEntryById(listId);
+                    if (e != null) {
+                        e.setPin(input.getEditableText().toString());
+                        e.updateOTP(true);
+                        notifyEntryChanged(e);
+                    }
                     UIHelper.hideKeyboard(context, input);
                 })
                 .setNegativeButton(android.R.string.cancel, (dialogInterface, i) -> UIHelper.hideKeyboard(context, input))
@@ -681,18 +707,27 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
     public void removeItem(final int pos) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
 
+        final long listId = displayedEntries.get(pos).getListId();
         String label = displayedEntries.get(pos).getLabel();
         String message = context.getString(R.string.dialog_msg_confirm_delete, label);
 
         builder.setTitle(R.string.dialog_title_remove)
                 .setMessage(message)
                 .setPositiveButton(R.string.yes, (dialogInterface, i) -> {
-                    int realIndex = getRealIndex(pos);
+                    // Not by position: the list may have been re-sorted while this dialog was open
+                    Entry e = getEntryById(listId);
+                    if (e == null)
+                        return;
 
-                    displayedEntries.remove(pos);
-                    notifyItemRemoved(pos);
+                    cancelHideTask(e);
+                    entries.removeEntry(e);
 
-                    entries.removeEntry(realIndex);
+                    int position = getDisplayPosition(listId);
+                    if (position >= 0) {
+                        displayedEntries.remove(position);
+                        notifyItemRemoved(position);
+                    }
+
                     saveEntries(settings.getAutoBackupEncryptedFullEnabled());
                 })
                 .setNegativeButton(R.string.no, (dialogInterface, i) -> {})
@@ -741,13 +776,15 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         }
     }
 
-    private void showPopupMenu(View view, final int pos) {
+    private void showPopupMenu(View view, final int menuPos) {
+        final long listId = displayedEntries.get(menuPos).getListId();
+
         View menuItemView = view.findViewById(R.id.menuButton);
         PopupMenu popup = new PopupMenu(view.getContext(), menuItemView);
         MenuInflater inflate = popup.getMenuInflater();
         inflate.inflate(R.menu.menu_popup, popup.getMenu());
 
-        if (displayedEntries.get(pos).getType() == Entry.OTPType.MOTP){
+        if (displayedEntries.get(menuPos).getType() == Entry.OTPType.MOTP){
              MenuItem item = popup.getMenu().getItem(ESTABLISH_PIN_MENU_INDEX);
              item.setVisible(true);
         }
@@ -755,8 +792,13 @@ public class EntriesCardAdapter extends RecyclerView.Adapter<EntryViewHolder>
         popup.setOnMenuItemClickListener(item -> {
             int id = item.getItemId();
 
+            // The entry may have moved since the menu was opened
+            int pos = getDisplayPosition(listId);
+            if (pos == RecyclerView.NO_POSITION)
+                return true;
+
             if (id == R.id.menu_popup_edit) {
-                ManualEntryDialog.show((MainActivity) context, settings, EntriesCardAdapter.this, entries.getEntry(getRealIndex(pos)), () -> saveAndRefresh(settings.getAutoBackupEncryptedFullEnabled(), pos));
+                ManualEntryDialog.show((MainActivity) context, settings, EntriesCardAdapter.this, displayedEntries.get(pos), () -> saveAndRefresh(settings.getAutoBackupEncryptedFullEnabled()));
                 return true;
             } else if(id == R.id.menu_popup_changeImage) {
                 changeThumbnail(pos);

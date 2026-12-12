@@ -42,9 +42,6 @@ import androidx.annotation.Nullable;
 import androidx.core.view.GravityCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.appcompat.app.ActionBarDrawerToggle;
-import androidx.lifecycle.DefaultLifecycleObserver;
-import androidx.lifecycle.LifecycleOwner;
-import androidx.lifecycle.ProcessLifecycleOwner;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.appcompat.widget.SearchView;
@@ -71,6 +68,7 @@ import com.leinardi.android.speeddial.SpeedDialView;
 import org.shadowice.flocke.andotp.Database.Entry;
 import org.shadowice.flocke.andotp.Dialogs.HideableDialog;
 import org.shadowice.flocke.andotp.R;
+import org.shadowice.flocke.andotp.Utilities.BackgroundLock;
 import org.shadowice.flocke.andotp.Utilities.Constants;
 import org.shadowice.flocke.andotp.Utilities.EncryptionHelper;
 import org.shadowice.flocke.andotp.Utilities.KeyStoreHelper;
@@ -149,6 +147,9 @@ public class MainActivity extends BaseActivity
             if (km.isKeyguardSecure()) {
                 Intent authIntent = km.createConfirmDeviceCredentialIntent(getString(R.string.dialog_title_auth), getString(R.string.dialog_msg_auth));
                 startActivityForResult(authIntent, Constants.INTENT_MAIN_AUTHENTICATE);
+            } else {
+                // The device lock was removed, so there is nothing left to authenticate with
+                updateEncryption(null);
             }
         } else if (authMethod == AuthMethod.PASSWORD || authMethod == AuthMethod.PIN) {
             Intent authIntent = new Intent(this, AuthenticateActivity.class);
@@ -216,10 +217,10 @@ public class MainActivity extends BaseActivity
 
         setBroadcastCallback(() -> {
             if (settings.getRelockOnScreenOff() && settings.getAuthMethod() != AuthMethod.NONE)
-                relock();
+                UnlockedSession.lock();
         });
 
-        ProcessLifecycleOwner.get().getLifecycle().addObserver(new ProcessLifecycleObserver());
+        BackgroundLock.install(this);
 
         if (!settings.getFirstTimeWarningShown())
             showFirstTimeWarning();
@@ -419,12 +420,18 @@ public class MainActivity extends BaseActivity
     }
 
     public void startUpdater() {
+        handler.removeCallbacks(handlerTask); // Never run two updaters at once
         handler.post(handlerTask);
     }
 
     @Override
     public void onResume() {
         super.onResume();
+
+        // The session was locked (screen off, app in the background) since the accounts were loaded.
+        // If the user already unlocked it again in the backup or settings screen, don't ask twice.
+        if (adapter.getEncryptionKey() != null && !UnlockedSession.isUnlocked() && settings.getAuthMethod() != AuthMethod.NONE)
+            requireAuthentication = true;
 
         if (requireAuthentication) {
             if (settings.getAuthMethod() != AuthMethod.NONE) {
@@ -463,6 +470,7 @@ public class MainActivity extends BaseActivity
             runOnUiThread(() -> findViewById(R.id.cardList).setVisibility(View.INVISIBLE));
         super.onPause();
         stopUpdater();
+        adapter.saveChangedOrder();
 
         if (countDownTimer != null)
             countDownTimer.cancel();
@@ -590,11 +598,6 @@ public class MainActivity extends BaseActivity
         }
 
         populateAdapter();
-    }
-
-    private void relock() {
-        requireAuthentication = true;
-        UnlockedSession.lock();
     }
 
     // Options menu
@@ -949,14 +952,6 @@ public class MainActivity extends BaseActivity
             } catch (Exception e) {
                 Toast.makeText(this, R.string.toast_invalid_qr_code, Toast.LENGTH_LONG).show();
             }
-        }
-    }
-
-    private class ProcessLifecycleObserver implements DefaultLifecycleObserver {
-        @Override
-        public void onStop(@NonNull LifecycleOwner owner) {
-            if (MainActivity.this.settings.getRelockOnBackground() && MainActivity.this.settings.getAuthMethod() != AuthMethod.NONE)
-                MainActivity.this.relock();
         }
     }
 

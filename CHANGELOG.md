@@ -1,5 +1,21 @@
 # Changelog
 
+#### Unreleased
+
+ * Bugfix: Changes to existing accounts could not be saved (since v0.9.3-revived)
+ * Bugfix: With tap-to-reveal and sorting by last / most used, the delete dialog could remove a different account than the one it showed
+ * Bugfix: Changes were lost when leaving the app while editing an account
+ * Bugfix: Crash after deleting an account while its code was revealed
+ * Bugfix: Crash when importing a QR code from a file that is not a readable image; very large images are scaled down
+ * Bugfix: A failed change of the password or PIN could make the accounts unreadable when they are encrypted with it. The old one now stays valid until the accounts are re-encrypted
+ * Bugfix: Switching to password encryption right after setting a password or PIN did nothing
+ * Bugfix: Failing to save accounts, change the password or change the encryption is now always reported
+ * Bugfix: Automatic backups made shortly after each other could overwrite a newer backup with an older one
+ * Bugfix: Settings could crash when opened after they were reset
+ * Security: "Relock on background" now also applies to the backup and settings screens
+ * Improvement: Thumbnails are cached, reordering accounts saves once instead of at every step, and closed main screens no longer stay in memory
+ * Tests: Screens are now tested with Robolectric, without a device
+
 #### v0.9.4-revived
 
  * About: AlexStapleton listed as main developer of andOTP-Revived, with a donate link (GitHub Sponsors); the original andOTP authors stay credited

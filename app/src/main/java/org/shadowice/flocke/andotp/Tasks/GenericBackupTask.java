@@ -12,14 +12,21 @@ import org.shadowice.flocke.andotp.Utilities.Constants;
 import org.shadowice.flocke.andotp.Utilities.Settings;
 import org.shadowice.flocke.andotp.Utilities.StorageAccessHelper;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public abstract class GenericBackupTask extends UiBasedBackgroundTask<BackupTaskResult> {
+    // Backups to the default location (e.g. automatic ones) may all write to the same file. Running them
+    // one after the other keeps an older backup from overwriting, or mixing with, a newer one.
+    private static final ExecutorService DEFAULT_LOCATION_EXECUTOR = Executors.newSingleThreadExecutor();
+
     protected final Context applicationContext;
     protected final Settings settings;
     protected final Constants.BackupType type;
     protected Uri uri;
 
     public GenericBackupTask(Context context, @Nullable Uri uri) {
-        super(BackupTaskResult.failure(BackupTaskResult.ResultType.BACKUP, R.string.backup_toast_export_failed));
+        super(BackupTaskResult.failure(BackupTaskResult.ResultType.BACKUP, R.string.backup_toast_export_failed), uri == null ? DEFAULT_LOCATION_EXECUTOR : null);
 
         this.applicationContext = context.getApplicationContext();
         this.settings = new Settings(applicationContext);

@@ -56,15 +56,8 @@ public class DatabaseHelper {
 
     private static void copyFile(File src, File dst)
         throws IOException {
-        try (InputStream in = new FileInputStream(src)) {
-            try (OutputStream out = new FileOutputStream(dst)) {
-                byte[] buffer = new byte[1024];
-                int len;
-                while ((len = in.read(buffer)) > 0) {
-                    out.write(buffer, 0, len);
-                }
-            }
-        }
+        // Atomic: a failed copy (e.g. storage full) must not leave a truncated database behind
+        FileHelper.writeBytesToFile(dst, FileHelper.readFileToBytes(src));
     }
 
     public static boolean backupDatabase(Context context) {

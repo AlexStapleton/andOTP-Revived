@@ -79,7 +79,7 @@ import java.util.ArrayList;
 
 import javax.crypto.SecretKey;
 
-public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
+public class BackupActivity extends ProtectedActivity<BackupTaskResult> {
     private final static String TAG = BackupActivity.class.getSimpleName();
 
     private Constants.BackupType backupType = Constants.BackupType.ENCRYPTED;
@@ -361,11 +361,13 @@ public class BackupActivity extends BackgroundTaskActivity<BackupTaskResult> {
         progressRestore.setVisibility(running ? View.VISIBLE : View.GONE);
     }
 
-    // Get the result from external activities
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent intent) {
-        super.onActivityResult(requestCode, resultCode, intent);
+    protected SecretKey getSessionKey() {
+        return encryptionKey;
+    }
 
+    @Override
+    protected void onUnlockedActivityResult(int requestCode, int resultCode, Intent intent) {
         if (requestCode == Constants.INTENT_BACKUP_OPEN_DOCUMENT_PLAIN && resultCode == RESULT_OK) {
             if (intent != null) {
                 doRestorePlain(intent.getData());

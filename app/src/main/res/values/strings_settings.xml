@@ -146,6 +146,8 @@
     <string name="settings_toast_encryption_no_key">Failed to get the encryption key, aborting!</string>
     <string name="settings_toast_encryption_auth_failed">Authentication failed!</string>
 
+    <string name="settings_toast_auth_change_failed">Authentication not changed, your previous
+        password, PIN or setting is still active!</string>
     <string name="settings_toast_auth_upgrade_failed">Failed to silently upgrade your password / PIN
         to the new encryption, please manually reset it in the Settings!</string>
 

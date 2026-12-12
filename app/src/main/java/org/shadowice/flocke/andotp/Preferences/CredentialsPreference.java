@@ -228,8 +228,13 @@ public class CredentialsPreference extends DialogPreference
             persistString(value.toString().toLowerCase(Locale.ROOT));
             setSummary(entries.get(entryValues.indexOf(value)));
 
-            if (encryptionChangeCallback != null)
+            // Without a new key the database encryption did not change (KeyStore encryption). Reporting
+            // it anyway replaced the key of the session with null, so switching to password encryption
+            // right afterwards silently failed.
+            if (encryptionChangeCallback != null && result.newEncryptionKey != null)
                 encryptionChangeCallback.onSuccessfulEncryptionChange(result.encryptionType, result.newEncryptionKey);
+        } else {
+            Toast.makeText(getContext(), R.string.settings_toast_auth_change_failed, Toast.LENGTH_LONG).show();
         }
 
         setInProgress(false);

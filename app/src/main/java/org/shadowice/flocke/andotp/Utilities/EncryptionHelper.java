@@ -94,6 +94,10 @@ public class EncryptionHelper {
                 return EncryptionChangeResult.MISSING_NEW_KEY;
             }
 
+            // The KeyStore failed. The database was not touched yet.
+            if (newEncryptionKey == null)
+                return EncryptionChangeResult.CHANGE_FAILURE;
+
             if (DatabaseHelper.saveDatabase(context, entries, newEncryptionKey)) {
                 // Persist new encryption here already so everything is fully setup when the task finishes
                 Settings settings = new Settings(context);

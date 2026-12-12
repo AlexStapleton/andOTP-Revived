@@ -88,6 +88,8 @@ public class Constants {
     public static final int INTENT_SETTINGS_AUTHENTICATE        = 300;
     public static final int INTENT_SETTINGS_BACKUP_LOCATION     = 301;
 
+    public static final int INTENT_PROTECTED_AUTHENTICATE       = 500;
+
     // Permission requests
     public static final int PERMISSIONS_SETTINGS_POST_NOTIFICATIONS = 400;
 

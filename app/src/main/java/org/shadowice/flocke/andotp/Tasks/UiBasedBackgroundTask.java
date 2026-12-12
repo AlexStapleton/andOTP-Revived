@@ -17,7 +17,8 @@ import java.util.concurrent.Executors;
 public abstract class UiBasedBackgroundTask<Result> {
 
     private final Result failedResult;
-    private final ExecutorService executor;
+    @Nullable
+    private final ExecutorService sharedExecutor;
     private final Handler mainThreadHandler;
 
     private final Object callbackLock = new Object();
@@ -30,8 +31,14 @@ public abstract class UiBasedBackgroundTask<Result> {
 
     /** @param failedResult The result to return if the task fails (throws an exception or returns null). */
     public UiBasedBackgroundTask(@NonNull Result failedResult) {
+        this(failedResult, null);
+    }
+
+    /** @param sharedExecutor Runs the task on this executor (e.g. to run several tasks in order),
+     *                         or on a thread of its own if null. */
+    protected UiBasedBackgroundTask(@NonNull Result failedResult, @Nullable ExecutorService sharedExecutor) {
         this.failedResult = failedResult;
-        this.executor = Executors.newSingleThreadExecutor();
+        this.sharedExecutor = sharedExecutor;
         this.mainThreadHandler = new Handler(Looper.getMainLooper());
     }
 
@@ -60,7 +67,13 @@ public abstract class UiBasedBackgroundTask<Result> {
     /** Executed the task on a background thread. Safe to call from the main thread. */
     @AnyThread
     public void execute() {
-        executor.execute(this::runTask);
+        if (sharedExecutor != null) {
+            sharedExecutor.execute(this::runTask);
+        } else {
+            ExecutorService executor = Executors.newSingleThreadExecutor();
+            executor.execute(this::runTask);
+            executor.shutdown(); // Ends the thread once the task is finished
+        }
     }
 
     private void runTask() {

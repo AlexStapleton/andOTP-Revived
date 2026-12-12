@@ -74,7 +74,7 @@ import javax.crypto.SecretKey;
 import static org.shadowice.flocke.andotp.Utilities.Constants.AuthMethod;
 import static org.shadowice.flocke.andotp.Utilities.Constants.EncryptionType;
 
-public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTask.Result>
+public class SettingsActivity extends ProtectedActivity<ChangeEncryptionTask.Result>
         implements SharedPreferences.OnSharedPreferenceChangeListener, EncryptionHelper.EncryptionChangeCallback {
 
     private SettingsFragment fragment;
@@ -192,7 +192,9 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
                     (settings.getAndroidBackupServiceEnabled() ? "enabled" : "disabled"));
 
             int message = settings.getAndroidBackupServiceEnabled() ? R.string.settings_toast_android_sync_enabled : R.string.settings_toast_android_sync_disabled;
-            Snackbar.make(fragment.getView(), message, BaseTransientBottomBar.LENGTH_SHORT).show();
+            // The fragment also turns this off while it is still being created, without a view
+            if (fragment.getView() != null)
+                Snackbar.make(fragment.getView(), message, BaseTransientBottomBar.LENGTH_SHORT).show();
         } else if (key.equals(getString(R.string.settings_key_backup_broadcasts))) {
             requestNotificationPermissionIfNeeded();
         }
@@ -248,7 +250,10 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
             case BACKUP_FAILURE:
                 Snackbar.make(fragment.getView(), R.string.settings_toast_encryption_backup_failed, BaseTransientBottomBar.LENGTH_SHORT).show();
                 break;
-            case CHANGE_FAILURE:
+            case MISSING_NEW_KEY:
+                Snackbar.make(fragment.getView(), R.string.settings_toast_encryption_no_key, BaseTransientBottomBar.LENGTH_SHORT).show();
+                break;
+            default:
                 Snackbar.make(fragment.getView(), R.string.settings_toast_encryption_change_failed, BaseTransientBottomBar.LENGTH_SHORT).show();
                 break;
         }
@@ -288,13 +293,16 @@ public class SettingsActivity extends BackgroundTaskActivity<ChangeEncryptionTas
         startActivityForResult(intent, Constants.INTENT_SETTINGS_BACKUP_LOCATION);
     }
 
+    @Override
+    protected SecretKey getSessionKey() {
+        return encryptionKey;
+    }
+
     // WrongConstant: takePersistableUriPermission() is called with the granted flags masked to
     // READ|WRITE, the standard pattern, which lint cannot follow.
     @SuppressLint("WrongConstant")
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-
+    protected void onUnlockedActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == Constants.INTENT_SETTINGS_AUTHENTICATE) {
             if (resultCode == RESULT_OK) {
                 byte[] authKey = data.getByteArrayExtra(Constants.EXTRA_AUTH_PASSWORD_KEY);

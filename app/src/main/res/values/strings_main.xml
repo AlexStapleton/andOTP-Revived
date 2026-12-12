@@ -80,6 +80,8 @@
     <string name="toast_invalid_qr_code">Invalid QR Code</string>
     <string name="toast_encryption_key_empty">Encryption key not loaded</string>
     <string name="toast_database_load_failed">Your accounts could not be read. Nothing will be changed or saved until they can be.</string>
+    <string name="toast_database_save_failed">Not saved: your accounts could not be written to the storage</string>
+    <string name="toast_entry_not_found">Not saved: this account is no longer in the list</string>
     <string name="toast_database_save_blocked">Not saved: your accounts could not be read</string>
     <string name="toast_intent_creation_failed">Invalid intent-provided code</string>
     <string name="toast_intent_creation_succeeded">Intent-provided code added</string>
